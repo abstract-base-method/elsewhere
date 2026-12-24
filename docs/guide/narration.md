@@ -1,0 +1,13 @@
+# Optional narration
+
+You can explore every world with narration switched off. A narrator can suggest a line of dialogue or help put a discovery into words.
+
+## Choose a connection
+
+Open `AI` in the top navigation. Select Off, the server's managed connection when available, or a personal connection. For a personal connection, choose an approved OpenResponses endpoint and supply your model and key. Changing modes removes stored credentials.
+
+## Keep control of the story
+
+Personal prompts use your connection. Shared narration uses the world owner's connection. Only submit text you are comfortable sharing with that provider. Keep passwords, game links, invitation codes and private conversations out of prompts.
+
+A suggestion does not change the world. Confirm an action to send it through the same rules as any other move. If the provider is unavailable, use the ordinary controls.

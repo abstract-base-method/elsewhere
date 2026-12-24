@@ -1,5 +1,6 @@
 use crate::http::handlers::art;
 use crate::http::handlers::games;
+use crate::http::handlers::guide;
 use crate::http::handlers::story;
 use crate::http::handlers::{controls, play};
 use crate::http::handlers::{session, welcome};
@@ -14,6 +15,7 @@ pub fn routes(route: &mut Router) {
         .middleware(Throttle::per_minute(10));
     route.post("/logout", session::destroy);
     route.get("/atlas", session::home);
+    route.get("/guide", guide::show);
     route.get("/games", games::index);
     route.post("/games", games::store).middleware(Throttle::per_minute(20));
     route

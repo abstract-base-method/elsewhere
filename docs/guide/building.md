@@ -1,0 +1,19 @@
+# Building a world
+
+Start with a place, a decision and a consequence. A gate blocking the path to a refuge is enough for a first adventure.
+
+## Lay out a region
+
+Choose `Create world` and select a setting or a blank map. Give the world a name. Keep a route from the starting camp to a guide, a cache and a beacon. Place a gate along the route, with a second approach through a grove.
+
+Use a seed to repeat a layout. Painted cells stay locked when you regenerate the current region until you unlock them or switch regions. Export a blueprint before leaving the builder to keep a draft.
+
+## Give a choice weight
+
+Open `Chapters`. Write the contact's clue, name the faction and give the beacon two choices. One might spend supplies to shelter a caravan. Another might secure the road and lower standing with the refugees.
+
+Add rules in the order you want them to run. Choose a trigger, a minimum level, a chance and a supported effect. Use a broadcast only for news everyone should learn.
+
+## Publish carefully
+
+Set access and capacity in `Publish`. Zero leaves capacity open. Use a private world to rehearse with another player. An exported blueprint contains the authored map and story, including secrets a player could discover. Share it with trusted creators.
