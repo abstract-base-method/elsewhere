@@ -20,6 +20,8 @@ pub enum Action {
     Duel { target: Id },
     Heartbeat,
     Leave,
+    Resolve { choice: usize },
+    Train { skill: Skill },
 }
 #[derive(Deserialize, Debug)]
 pub enum Channel {
@@ -71,6 +73,8 @@ impl World {
         let who = a.name.clone();
         let party = a.party;
         match action {
+            Action::Resolve { choice } => self.resolve(id, bp, choice)?,
+            Action::Train { skill } => self.practice(id, skill, bp)?,
             Action::Move { to } => {
                 if !adjacent(pos, to) || map.tiles[to].solid() {
                     return Err("That step is blocked.");
@@ -137,13 +141,13 @@ impl World {
                     }
                     Tile::Guide => {
                         a.ready = now + 3000;
-                        a.note(&bp.guide);
+                        self.visit(id, bp);
                         self.trigger(id, bp, Trigger::Speak);
                         self.knockouts(bp);
                         return Ok(());
                     }
                     Tile::Gate => {
-                        let (pass, summary) = s.test(a.level());
+                        let (pass, summary) = s.test(a.level() + a.journey.skills[1].min(5));
                         a.note(summary);
                         a.ready = now + 1000;
                         if !pass {
@@ -155,6 +159,9 @@ impl World {
                     }
                     Tile::Guard => return self.engage(id, at, now, bp),
                     Tile::Beacon => {
+                        if bp.chapters.get(region).is_some() {
+                            return Err("Choose an outcome in the journal.");
+                        }
                         if self.completed {
                             return Err("Already completed.");
                         }
@@ -170,6 +177,9 @@ impl World {
                 };
                 a.earn(5, s);
                 self.regions[region].tiles[at] = Tile::Floor;
+                if change == Trigger::Discover {
+                    self.find_relic(id, bp);
+                }
                 self.trigger(id, bp, change);
             }
             Action::Party { leader } => {
@@ -297,7 +307,7 @@ impl World {
                     a.supplies = a.supplies.saturating_sub(1);
                 } else {
                     if matches!(action, Action::Strike) {
-                        let (pass, summary) = s.test(a.level());
+                        let (pass, summary) = s.test(a.level() + a.journey.skills[0].min(5));
                         a.note(summary);
                         let damage = if pass { 6 } else { 2 };
                         f.enemy_hp = f.enemy_hp.saturating_sub(damage);

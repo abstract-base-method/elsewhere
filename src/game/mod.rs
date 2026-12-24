@@ -1,6 +1,8 @@
 mod actions;
 mod audience;
+mod chapters;
 mod map;
+pub use chapters::*;
 mod rules;
 pub use actions::{Action, Channel};
 pub use map::*;
@@ -15,6 +17,8 @@ pub type Id = u64;
 pub struct Actor {
     pub name: String,
     pub class: String,
+    #[serde(default)]
+    pub journey: Journey,
     pub region: usize,
     pub at: usize,
     pub hp: u16,
@@ -71,6 +75,8 @@ pub struct World {
     pub time: u64,
     last_tick: u64,
     pub completed: bool,
+    #[serde(default)]
+    pub resolutions: BTreeMap<usize, usize>,
 }
 impl World {
     pub fn new(bp: &Blueprint, now: u64) -> Self {
@@ -82,6 +88,7 @@ impl World {
             time: 8 * 3600000,
             last_tick: now,
             completed: false,
+            resolutions: BTreeMap::new(),
         }
     }
     pub fn fight(&self, id: Id) -> Option<usize> {
@@ -101,6 +108,7 @@ impl World {
         let mut actor = Actor {
             name: name.trim().into(),
             class: class.clone(),
+            journey: Journey::default(),
             region: 0,
             at: START,
             hp: 20,
@@ -186,7 +194,7 @@ impl World {
         });
         let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
         Ok(json!({
-            "actor": a, "level": a.level(), "others": others, "cells": cells,
+            "chapter":self.choices(id,bp),"actor": a, "level": a.level(), "others": others, "cells": cells,
             "sight": sight, "routes": routes, "combat": combat, "time": self.time,
             "weather": bp.settings.weather, "quest": bp.objective, "completed": self.completed,
             "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,

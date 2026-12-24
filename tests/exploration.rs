@@ -7,6 +7,7 @@ fn setup() -> (World, Blueprint) {
     tiles[START - 2] = Tile::Cache;
     let bp = Blueprint {
         theme: 0,
+        chapters: vec![],
         seed: 1,
         regions: vec![Region {
             name: "Camp".into(),
@@ -111,4 +112,33 @@ fn five_hundred_characters_can_share_a_region() {
     let before = world.audience(&bp);
     world.act(1, Action::Move { to: START + WIDTH }, &bp, 10).unwrap();
     assert_eq!(before.changed(&world, &bp, 1).len(), 499);
+}
+#[test]
+fn a_branch_changes_once_for_every_party() {
+    let (_, mut bp) = setup();
+    bp.regions[0].tiles[START + 1] = Tile::Beacon;
+    bp.settings.difficulty = 1;
+    bp.chapters.push(Chapter {
+        objective: "The pass".into(),
+        contact: "Scout".into(),
+        clue: "Go east".into(),
+        relic: "Key".into(),
+        faction: "Ash".into(),
+        choices: vec![Choice {
+            label: "Close it".into(),
+            outcome: "The gate closes".into(),
+            cost: 1,
+            faction_change: -2,
+            method: Skill::Force,
+        }],
+    });
+    bp.validate().unwrap();
+    let mut world = World::new(&bp, 0);
+    for id in 1..=2 {
+        world.enter(id, "Fern", 0, &bp, 1).unwrap();
+    }
+    world.act(1, Action::Resolve { choice: 0 }, &bp, 5).unwrap();
+    assert_eq!(world.actors[&1].journey.standing["Ash"], -2);
+    assert!(world.act(2, Action::Resolve { choice: 0 }, &bp, 6).is_err());
+    assert!(world.completed);
 }
