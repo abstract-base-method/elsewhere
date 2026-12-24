@@ -3114,7 +3114,7 @@ dependencies = [
  "laravel-rust",
  "mimalloc",
  "png",
- "rand 0.9.5",
+ "rand 0.10.5",
  "serde",
  "serde_json",
  "sha2",
