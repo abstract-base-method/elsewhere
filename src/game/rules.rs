@@ -87,6 +87,7 @@ pub enum Death {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub tactics: super::Tactics,
     pub check: Check,
     pub difficulty: u8,
     pub sight: u8,
@@ -108,6 +109,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            tactics: Default::default(),
             check: Check::D20,
             difficulty: 10,
             sight: 6,

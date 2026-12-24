@@ -21,6 +21,7 @@ import {
     type Rule,
     type Tile,
 } from './world';
+import { TacticsEditor } from './Tactics';
 import { Grid } from './Grid';
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 export function download(blueprint: Blueprint) {
@@ -38,6 +39,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
         [error, fail] = useState(''),
         [busy, wait] = useState(false);
     const [area, select] = useState(0),
+        [height, level] = useState(-1),
         [brush, paint] = useState<Tile>('Grove');
     const region = bp.regions[area];
     const locks = region.locked ?? [];
@@ -171,8 +173,17 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                     <Grid
                         theme={bp.theme}
                         cells={region.tiles}
+                        heights={region.elevation}
                         marked={locks}
                         select={(i) => {
+                            if (height >= 0) {
+                                updateRegion({
+                                    elevation: region.tiles.map((_, j) =>
+                                        j === i ? height : (region.elevation?.[j] ?? 0),
+                                    ),
+                                });
+                                return;
+                            }
                             if (i === start) return;
                             updateRegion({
                                 tiles: region.tiles.map((t, j) => (i === j ? brush : t)),
@@ -213,8 +224,26 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                             Add region
                         </button>
                         <div className="bar">
+                            <label>
+                                Height brush
+                                <select value={height} onChange={(e) => level(Number(e.target.value))}>
+                                    <option value={-1}>Paint terrain</option>
+                                    {[0, 1, 2, 3, 4].map((h) => (
+                                        <option value={h} key={h}>
+                                            Level {h}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
                             {tiles.map((t) => (
-                                <button key={t} className={t === brush ? 'selected' : ''} onClick={() => paint(t)}>
+                                <button
+                                    key={t}
+                                    className={t === brush ? 'selected' : ''}
+                                    onClick={() => {
+                                        level(-1);
+                                        paint(t);
+                                    }}
+                                >
                                     {t}
                                 </button>
                             ))}
@@ -264,7 +293,9 @@ export function Builder({ initial }: { initial?: Blueprint }) {
             {page === 'Chapters' && <Chapters bp={bp} change={change} />}
             {page === 'Mechanics' && (
                 <div className="fields panel">
+                    <TacticsEditor value={bp.settings.tactics} update={(tactics) => option({ tactics })} />
                     {Object.entries(bp.settings).map(([k, value]) => {
+                        if (typeof value === 'object') return null;
                         const choices: Record<string, readonly string[]> = {
                             check: checks,
                             persistence: ['Session', 'Continuous', 'Hybrid'],

@@ -10,6 +10,7 @@ fn setup() -> (World, Blueprint) {
         chapters: vec![],
         seed: 1,
         regions: vec![Region {
+            elevation: vec![],
             generation: Generation::Authored,
             locked: vec![],
             name: "Camp".into(),
@@ -219,4 +220,72 @@ fn first_arrival_keeps_painted_cells_and_never_resets_a_visited_map() {
         restored.view(1, &bp, 900).unwrap()["visited"],
         serde_json::json!([0, 1])
     );
+}
+
+#[test]
+fn hills_and_stealth_block_observation_and_targeting() {
+    let (mut w, mut bp) = setup();
+    w.regions[0].elevation = vec![0; SIZE];
+    w.regions[0].elevation[START + WIDTH] = 2;
+    w.actors.get_mut(&2).unwrap().at = START + 2 * WIDTH;
+    assert!(!w.can_identify(1, 2, &bp, 0));
+    w.regions[0].elevation.clear();
+    assert!(w.can_identify(1, 2, &bp, 0));
+    w.act(
+        2,
+        Action::Tactic {
+            order: Tactic::Sneak(true),
+        },
+        &bp,
+        100,
+    )
+    .unwrap();
+    assert!(!w.can_identify(1, 2, &bp, 200));
+    assert_eq!(w.view(1, &bp, 200).unwrap()["others"].as_array().unwrap().len(), 1);
+    w.actors.get_mut(&1).unwrap().stance.alert_until = 400;
+    assert!(w.can_identify(1, 2, &bp, 300));
+    assert!(!w.can_identify(1, 2, &bp, 500));
+    bp.regions[0].elevation = vec![40; SIZE];
+    assert!(bp.validate().is_err());
+}
+#[test]
+fn consent_and_supplies_are_separately_guarded() {
+    let (mut w, mut bp) = setup();
+    bp.settings.tactics.theft = true;
+    for id in 1..=2 {
+        w.actors.get_mut(&id).unwrap().at = START + WIDTH;
+    }
+    let steal = || Action::Tactic {
+        order: Tactic::Steal(2),
+    };
+    assert!(w.act(1, steal(), &bp, 100).is_err());
+    for id in 1..=2 {
+        w.act(
+            id,
+            Action::Tactic {
+                order: Tactic::Consent(true),
+            },
+            &bp,
+            500,
+        )
+        .unwrap();
+    }
+    w.act(1, steal(), &bp, 1000).unwrap();
+    assert_eq!(w.actors[&1].supplies, 4);
+    assert_eq!(w.actors[&2].supplies, 2);
+    assert_eq!(w.actors[&1].reputation, -1);
+    assert!(w.act(1, Action::Duel { target: 2 }, &bp, 4000).is_err());
+}
+#[test]
+fn an_absent_combatant_gets_grace_before_retreat() {
+    let (mut w, mut bp) = setup();
+    bp.settings.tactics.timeout = Timeout::Retreat;
+    bp.settings.tactics.grace = 10;
+    w.act(1, Action::Interact { at: START + 1 }, &bp, 100).unwrap();
+    w.act(2, Action::Heartbeat, &bp, 36000).unwrap();
+    w.tick(&bp, 36000);
+    assert!(w.fight(1).is_some());
+    w.tick(&bp, 41000);
+    assert!(w.fight(1).is_none());
+    assert_eq!(w.actors[&1].supplies, 2);
 }

@@ -20,10 +20,11 @@ import {
     Users,
 } from 'lucide-react';
 import { csrf, request, type Viewer } from '../connection';
+import { Posture, TargetActions, type Tactics, type Stance, type Tactic } from './Tactics';
 import { Grid } from './Grid';
 import { path, neighbors, width, blocks, type Tile } from './world';
 
-type Character = { id: number; name: string; hp: number; at: number; party: number | null };
+type Character = { cover: boolean; id: number; name: string; hp: number; at: number; party: number | null };
 type Actor = Omit<Character, 'id'> & {
     journey: {
         inventory: string[];
@@ -37,6 +38,7 @@ type Actor = Omit<Character, 'id'> & {
     infected: boolean;
     xp: number;
     resting: number | null;
+    stance: Stance;
     follow: number | null;
     journal: string[];
 };
@@ -51,6 +53,8 @@ type View = {
     level: number;
     others: Character[];
     cells: (Tile | null)[];
+    heights: number[];
+    tactics: Tactics;
     sight: boolean[];
     routes: string[];
     visited: number[];
@@ -75,6 +79,7 @@ type Frame = {
     view: View | null;
 };
 type Action =
+    | { kind: 'Tactic'; order: Tactic }
     | { character: string; class: number }
     | { kind: 'Resolve'; choice: number }
     | { kind: 'Train'; skill: Skill }
@@ -234,7 +239,11 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                 update.cells.some((t, i) => t === 'Guard' && update.sight[i] && !danger.includes(i))
             )
                 return;
-            await wait(update.cells[next] === 'Grove' ? 385 : 208);
+            await wait(
+                (update.cells[next] === 'Grove' ? 385 : 208) +
+                    (update.actor.stance.hidden ? 150 : 0) +
+                    100 * update.heights[next],
+            );
         }
     }
     useEffect(() => {
@@ -364,6 +373,9 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         theme={view.theme}
                         cells={view.cells}
                         sight={view.sight}
+                        heights={view.heights}
+                        weather={view.weather}
+                        night={Math.floor(view.time / 3600000) % 24 < 6 || Math.floor(view.time / 3600000) % 24 >= 20}
                         at={actor.at}
                         others={view.others.map((o) => o.at)}
                         marked={path(view.cells, actor.at, hover)}
@@ -592,6 +604,11 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                                     {actor.follow ? 'Stop following' : 'Follow leader'}
                                 </button>
                             )}
+                            <Posture
+                                rules={view.tactics}
+                                stance={actor.stance}
+                                act={(order) => void act({ kind: 'Tactic', order })}
+                            />
                             <p>In sight</p>
                             {view.others.map((o) => (
                                 <div key={o.id} className="bar">
@@ -599,6 +616,14 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                                     {o.party === o.id && (
                                         <button onClick={() => void act({ kind: 'Party', leader: o.id })}>Join</button>
                                     )}
+                                    <TargetActions
+                                        target={o.id}
+                                        rules={view.tactics}
+                                        ally={actor.party !== null && actor.party === o.party}
+                                        down={!o.hp}
+                                        cover={o.cover}
+                                        act={(order) => void act({ kind: 'Tactic', order })}
+                                    />
                                     {view.pvp && (
                                         <button onClick={() => void act({ kind: 'Duel', target: o.id })}>Attack</button>
                                     )}

@@ -7,6 +7,8 @@ pub const START: usize = 98;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Region {
     #[serde(default)]
+    pub elevation: Vec<u8>,
+    #[serde(default)]
     pub generation: super::Generation,
     #[serde(default)]
     pub locked: Vec<usize>,
@@ -40,6 +42,9 @@ pub fn adjacent(a: usize, b: usize) -> bool {
     b < SIZE && distance(a, b) == 1
 }
 impl Region {
+    pub fn height(&self, i: usize) -> u8 {
+        self.elevation.get(i).copied().unwrap_or(0)
+    }
     pub fn sees(&self, from: usize, to: usize, radius: usize) -> bool {
         if to >= SIZE || distance(from, to) > radius {
             return false;
@@ -52,7 +57,8 @@ impl Region {
         (1..steps).all(|n| {
             let t = n as f32 / steps as f32;
             let i = (y as f32 + t * dy).round() as usize * WIDTH + (x as f32 + t * dx).round() as usize;
-            !matches!(self.tiles[i], Tile::Wall | Tile::Gate | Tile::Grove)
+            self.height(i) <= self.height(from).max(self.height(to))
+                && !matches!(self.tiles[i], Tile::Wall | Tile::Gate | Tile::Grove)
         })
     }
 }
@@ -80,7 +86,9 @@ impl Blueprint {
             || !(1..=8).contains(&self.regions.len())
             || !(1..=12).contains(&self.classes.len())
             || self.regions.iter().any(|r| {
-                r.locked.len() > SIZE
+                (!r.elevation.is_empty() && r.elevation.len() != SIZE)
+                    || r.elevation.iter().any(|h| *h > 4)
+                    || r.locked.len() > SIZE
                     || r.locked.iter().any(|index| *index >= SIZE)
                     || r.name.trim().is_empty()
                     || r.name.len() > 90
@@ -115,6 +123,7 @@ mod tests {
     #[test]
     fn walls_block_and_edges_never_wrap() {
         let mut map = Region {
+            elevation: vec![],
             generation: Default::default(),
             locked: vec![],
             name: "East".into(),

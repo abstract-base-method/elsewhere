@@ -18,6 +18,7 @@ export const tiles = [
 ] as const;
 export type Tile = (typeof tiles)[number];
 export type Region = {
+    elevation?: number[];
     name: string;
     tiles: Tile[];
     locked?: number[];
@@ -40,6 +41,7 @@ export type Rule = {
 };
 export const checks = ['D20', 'Advantage', 'Disadvantage', 'Pool', 'Percentile', 'Exploding', 'Opposed'] as const;
 export interface Settings {
+    tactics?: import('./Tactics').Tactics;
     check: (typeof checks)[number];
     difficulty: number;
     sight: number;

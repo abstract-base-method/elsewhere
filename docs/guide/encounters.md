@@ -13,3 +13,11 @@ Use `Party` to find a downed traveler nearby. Choose `Revive` if you can spare t
 ## Make camp
 
 Use a supply to treat yourself with `/treat`. Rest at camp with `/rest`. Moving interrupts rest. Return to camp before leaving the game. Outside safety, closing the window can leave your character exposed.
+
+## Set the risks
+
+Under Mechanics the creator sets the disconnect grace in seconds. After a missed offline turn, Skip takes a full hit, Brace reduces it, Retreat trades a supply for escape, and Survive can use emergency supplies or retreat at low health. Delegate lets a nominated party member defend an absent ally before the turn expires, falling back to Brace. With Hold logout off, expiry of the unsafe logout timer forces a retreat on the next turn check.
+
+Under Party, choose a position relative to the leader's direction. A blocked position falls back to the trail when reachable in a single step. Search rolls for fifteen seconds of heightened perception. Sneaking slows you and conceals you from distant strangers. Party members and adjacent travelers can still see you. A ridge higher than both endpoints blocks sight. The builder's height brush sets each tile from zero to four.
+
+Opt into PvP only if you accept the world's risks. The creator can require consent by both players, protect camps or allies with positive standing in the same faction, and prevent friendly fire. Attacks, stealing a supply, destroying a supply and looting a downed traveler have individual switches. A hostile act reveals you and costs the configured amount of reputation.

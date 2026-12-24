@@ -3,6 +3,7 @@ use super::*;
 #[derive(Deserialize, Debug)]
 #[serde(tag = "kind")]
 pub enum Action {
+    Tactic { order: Tactic },
     Move { to: usize },
     Travel { region: usize },
     Inspect { at: usize },
@@ -59,7 +60,14 @@ impl World {
         if fighting.is_some()
             && !matches!(
                 action,
-                Action::Strike | Action::Defend | Action::Flee | Action::Speak { .. } | Action::Roll { .. }
+                Action::Strike
+                    | Action::Defend
+                    | Action::Flee
+                    | Action::Tactic {
+                        order: Tactic::Cover(_)
+                    }
+                    | Action::Speak { .. }
+                    | Action::Roll { .. }
             )
         {
             return Err("Finish the encounter first.");
@@ -73,6 +81,7 @@ impl World {
         let who = a.name.clone();
         let party = a.party;
         match action {
+            Action::Tactic { order } => self.tactic(id, order, bp, now)?,
             Action::Resolve { choice } => self.resolve(id, bp, choice)?,
             Action::Train { skill } => self.practice(id, skill, bp)?,
             Action::Move { to } => {
@@ -80,6 +89,8 @@ impl World {
                     return Err("That step is blocked.");
                 }
                 a.at = to;
+                a.ready += u64::from(map.height(to).saturating_sub(map.height(pos))) * 100
+                    + if a.stance.hidden { 150 } else { 0 };
                 a.follow = None;
                 if map.tiles[to] == Tile::Grove {
                     a.ready += 200
@@ -92,16 +103,23 @@ impl World {
                             && b.party == party
                             && party.is_some()
                             && b.region == region
-                            && adjacent(b.at, pos)
+                            && b.ready <= now
+                            && distance(b.at, pos) <= 2
                             && self.fight(**uid).is_none()
                             && b.hp > 0
                             && b.online(now)
                     })
-                    .map(|(uid, _)| *uid)
+                    .filter_map(|(uid, b)| b.stance.formation.step(map, b.at, pos, to).map(|next| (*uid, next)))
                     .collect();
-                for uid in followers {
+                for (uid, next) in followers {
                     let follower = self.actors.get_mut(&uid).unwrap();
-                    follower.at = pos;
+                    let map = &self.regions[region];
+                    follower.ready = now
+                        + 150
+                        + u64::from(map.height(next).saturating_sub(map.height(follower.at))) * 100
+                        + if map.tiles[next] == Tile::Grove { 200 } else { 0 }
+                        + if follower.stance.hidden { 150 } else { 0 };
+                    follower.at = next;
                     follower.resting = None;
                     self.observe(uid, bp)
                 }
@@ -191,17 +209,24 @@ impl World {
                     && uid != id
                 {
                     let b = self.actors.get(&uid).ok_or("No nearby party.")?;
-                    if !b.online(now) || b.party != Some(uid) || b.region != region || distance(b.at, pos) > 1 {
+                    if !self.can_identify(id, uid, bp, now)
+                        || !b.online(now)
+                        || b.party != Some(uid)
+                        || b.region != region
+                        || distance(b.at, pos) > 1
+                    {
                         return Err("Stand by a party leader.");
                     }
                 }
                 if party == Some(id) {
                     for b in self.actors.values_mut().filter(|b| b.party == Some(id)) {
+                        b.stance.delegate = None;
                         b.party = None;
                         b.follow = None;
                     }
                 }
                 let a = self.actors.get_mut(&id).unwrap();
+                a.stance.delegate = None;
                 a.party = leader;
                 a.follow = None;
                 a.note(if leader.is_some() {
@@ -234,6 +259,11 @@ impl World {
                 a.ready = now + 700;
                 if matches!(channel, Channel::Global) && !s.allow_global {
                     return Err("Global chat is disabled.");
+                }
+                if let Channel::Direct(target) = channel
+                    && !self.can_identify(id, target, bp, now)
+                {
+                    return Err("No visible recipient.");
                 }
                 let radius = s.hearing as usize;
                 let sight = self.visible(id, bp);
@@ -276,15 +306,11 @@ impl World {
                 }
                 let attack = matches!(action, Action::Duel { .. });
                 if attack {
-                    if !s.pvp
-                        || self.fight(target).is_some()
-                        || b.hp == 0
-                        || map.tiles[b.at] == Tile::Camp
-                        || map.tiles[pos] == Tile::Camp
-                    {
+                    self.hostility(id, target, bp, now)?;
+                    if !s.pvp || b.hp == 0 {
                         return Err("Hostility forbidden.");
                     }
-                    self.actors.get_mut(&id).unwrap().ready = now + 2000;
+                    self.penalize(id, &s.tactics, now);
                     let b = self.actors.get_mut(&target).unwrap();
                     b.hp = b.hp.saturating_sub(3);
                     b.note(format!("{who} attacked you."));
@@ -355,6 +381,7 @@ impl World {
     fn engage(&mut self, id: Id, at: usize, now: u64, bp: &Blueprint) -> Outcome {
         let a = self.actors.get_mut(&id).unwrap();
         let region = a.region;
+        a.stance.hidden = false;
         a.note(format!("Encounter · {}", bp.enemy));
         a.follow = None;
         if let Some(f) = self.fights.iter_mut().find(|f| f.at == at && f.region == region) {

@@ -6,9 +6,11 @@ pub use discovery::Generation;
 mod map;
 pub use chapters::*;
 mod rules;
+mod tactics;
 mod timeline;
 pub use actions::{Action, Channel};
 pub use map::*;
+pub use tactics::*;
 pub use timeline::{Condition, Recipients};
 
 pub use rules::*;
@@ -25,6 +27,8 @@ fn optional_text<'de, D: serde::Deserializer<'de>>(input: D) -> Result<String, D
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Actor {
+    #[serde(default)]
+    pub stance: Stance,
     pub name: String,
     pub class: String,
     #[serde(default)]
@@ -56,7 +60,7 @@ impl Actor {
     // Persistence also contains timers and map memory. Keep the wire format explicit.
     fn sheet(&self) -> Value {
         json!({
-            "name": self.name, "class": self.class, "at": self.at, "region": self.region,
+            "stance":self.stance, "name": self.name, "class": self.class, "at": self.at, "region": self.region,
             "journey": self.journey, "hp": self.hp, "supplies": self.supplies,
             "xp": self.xp, "reputation": self.reputation, "infected": self.infected,
             "party": self.party, "follow": self.follow, "resting": self.resting,
@@ -131,6 +135,7 @@ impl World {
             return Err("Choose a shorter character name.");
         }
         let mut actor = Actor {
+            stance: Stance::default(),
             name: name.trim().into(),
             class: class.clone(),
             journey: Journey::default(),
@@ -171,7 +176,9 @@ impl World {
                 continue;
             }
             let night = !(6..20).contains(&(self.time / 3600000 % 24));
-            let penalty = usize::from(night) + usize::from(bp.settings.weather == "Fog") * 2;
+            let t = &bp.settings.tactics;
+            let penalty = usize::from(night && !t.darkvision) * usize::from(t.night_penalty)
+                + usize::from(bp.settings.weather == "Fog") * usize::from(t.fog_penalty);
             let radius = usize::from(bp.settings.sight).saturating_sub(penalty).max(2);
             for (i, c) in cells.iter_mut().enumerate() {
                 *c |= r.sees(b.at, i, radius)
@@ -180,6 +187,9 @@ impl World {
         cells
     }
     pub fn observe(&mut self, id: Id, bp: &Blueprint) {
+        if !bp.settings.tactics.memory {
+            return;
+        }
         let sight = self.visible(id, bp);
         let a = self.actors.get_mut(&id).unwrap();
         let memory = a.memory.entry(a.region).or_insert_with(|| vec![None; SIZE]);
@@ -200,15 +210,18 @@ impl World {
                 if *seen {
                     Some(map.tiles[i])
                 } else {
-                    a.memory.get(&a.region).and_then(|m| m[i])
+                    a.memory
+                        .get(&a.region)
+                        .and_then(|m| m[i])
+                        .filter(|_| bp.settings.tactics.memory)
                 }
             })
             .collect();
         let others: Vec<_> = self
             .actors
             .iter()
-            .filter(|(uid, b)| **uid != id && a.region == b.region && sight[b.at] && self.present(**uid, now, bp))
-            .map(|(uid, b)| json!({"id":uid,"at":b.at,"name":b.name,"party":b.party,"hp":b.hp}))
+            .filter(|(uid, b)| **uid != id && a.region == b.region && sight[b.at] && self.discern(id,**uid,now) && self.present(**uid, now, bp))
+            .map(|(uid, b)| json!({"id":uid,"at":b.at,"name":b.name,"party":b.party,"hp":b.hp,"cover":b.stance.delegate==Some(id) && !b.online(now) && self.fight(*uid).is_some_and(|n|self.fights[n].queue.front()==Some(uid))}))
             .collect();
         let combat = self.fight(id).map(|n| {
             let f = &self.fights[n];
@@ -220,6 +233,7 @@ impl World {
         let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
         Ok(json!({
             "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level(), "others": others, "cells": cells,
+            "tactics":bp.settings.tactics,"heights":sight.iter().enumerate().map(|(i,seen)|if *seen {map.height(i)} else {0}).collect::<Vec<_>>(),
             "sight": sight, "routes": routes, "visited": a.memory.keys().collect::<Vec<_>>(), "combat": combat, "time": self.time,
             "weather": bp.settings.weather, "quest": bp.objective, "completed": self.completed,
             "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,
@@ -298,16 +312,7 @@ impl World {
         for id in rested {
             self.trigger(id, bp, Trigger::Rest)
         }
-        for f in &mut self.fights {
-            if f.deadline <= now {
-                let uid = f.queue[0];
-                let a = self.actors.get_mut(&uid).unwrap();
-                a.hp = a.hp.saturating_sub(1);
-                a.note("Time expired. You braced for the attack.");
-                f.queue.rotate_left(1);
-                f.deadline = now + s.turn_seconds as u64 * 1000;
-            }
-        }
+        self.expire_turns(s, now);
         self.knockouts(bp);
     }
 }

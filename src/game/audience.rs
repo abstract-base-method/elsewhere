@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 /// Only retain fields that can affect another player's observation of an actor.
 #[derive(PartialEq)]
 struct Presence {
+    hidden: bool,
     region: usize,
     at: usize,
     hp: u16,
@@ -27,6 +28,7 @@ impl World {
     fn presence(&self, id: Id, bp: &Blueprint) -> Presence {
         let a = &self.actors[&id];
         Presence {
+            hidden: a.stance.hidden,
             region: a.region,
             at: a.at,
             hp: a.hp,
@@ -106,6 +108,10 @@ impl World {
         let (Some(a), Some(b)) = (self.actors.get(&viewer), self.actors.get(&target)) else {
             return false;
         };
-        viewer != target && a.region == b.region && self.present(target, now, bp) && self.visible(viewer, bp)[b.at]
+        viewer != target
+            && self.discern(viewer, target, now)
+            && a.region == b.region
+            && self.present(target, now, bp)
+            && self.visible(viewer, bp)[b.at]
     }
 }
