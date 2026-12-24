@@ -10,7 +10,7 @@ pub enum Generation {
 }
 
 impl Region {
-    pub(super) fn discover(&mut self, seed: u32) {
+    pub(crate) fn discover(&mut self, seed: u32) {
         if self.generation == Generation::Authored {
             return;
         }

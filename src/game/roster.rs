@@ -7,6 +7,8 @@ const LAST_ACTOR: Id = (1 << 53) - 1;
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Roster {
+    #[serde(default)]
+    pub(super) blocked: BTreeSet<Id>,
     owners: BTreeMap<Id, Id>,
     focus: BTreeMap<Id, Id>,
     loans: BTreeMap<Id, Id>,
@@ -87,6 +89,41 @@ impl World {
             self.roster.assignments.remove(&user);
         }
         Ok(())
+    }
+
+    pub fn set_blocked(&mut self, player: Id, blocked: bool) {
+        if !blocked {
+            for id in self.owned(player).collect::<Vec<_>>() {
+                self.roster.blocked.remove(&id);
+            }
+            return;
+        }
+        self.revoke_shares(player);
+        let ids: BTreeSet<_> = self.owned(player).collect();
+        self.roster.blocked.extend(&ids);
+        for (&id, actor) in &mut self.actors {
+            if ids.contains(&id) || actor.party.is_some_and(|leader| ids.contains(&leader)) {
+                actor.party = None;
+                actor.follow = None;
+                actor.stance.delegate = None;
+                actor.withdraw_consent();
+            }
+            if ids.contains(&id) {
+                actor.last_seen = 0;
+            }
+        }
+        for fight in &mut self.fights {
+            fight.queue.retain(|id| !ids.contains(id));
+        }
+        self.fights.retain(|fight| !fight.queue.is_empty());
+    }
+
+    pub fn restore_access(&mut self, blocked: Vec<Id>) {
+        self.clear_shares();
+        self.roster.blocked.clear();
+        for player in blocked {
+            self.set_blocked(player, true);
+        }
     }
 
     pub fn clear_shares(&mut self) {

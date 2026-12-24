@@ -29,6 +29,7 @@ type Admin = {
     history: { id: number; stamp: string; actor: number | null; action: string; subject: string }[];
 };
 type Management = {
+    heroes: Record<number, { actor: number; name: string }[]>;
     residents: Pick<Resident, 'name' | 'region' | 'faction'>[] | null;
     assignments: Record<number, number>;
     removed: number[] | null;
@@ -399,18 +400,22 @@ export function Controls({ game, user }: { game: number; user: Viewer }) {
                                     {next === 'player' ? 'Admit player' : next === 'dm' ? 'Assign DM' : 'Block'}
                                 </button>
                             ))}
-                        {powers.intervene && ['player', 'dm'].includes(m.status) && (
-                            <>
-                                <button onClick={() => void send({ kind: 'Aid', player: m.player })}>
-                                    Restore health
-                                </button>
-                                <button
-                                    onClick={() => void send({ kind: 'Relocate', player: m.player, region: area, at })}
-                                >
-                                    Move to {at}
-                                </button>
-                            </>
-                        )}
+                        {powers.intervene &&
+                            g.heroes[m.player]?.map(({ actor, name }) => (
+                                <div className="bar" key={actor}>
+                                    {name}
+                                    <button onClick={() => void send({ kind: 'Aid', player: m.player, actor })}>
+                                        Restore health
+                                    </button>
+                                    <button
+                                        onClick={() =>
+                                            void send({ kind: 'Relocate', player: m.player, actor, region: area, at })
+                                        }
+                                    >
+                                        Move to {at}
+                                    </button>
+                                </div>
+                            ))}
                     </div>
                     {g.owner &&
                         user.viewer !== m.player &&

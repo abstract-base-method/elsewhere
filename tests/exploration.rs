@@ -313,3 +313,52 @@ fn practice_rolls_respect_party_boundaries_and_do_not_change_authored_checks() {
     assert!(!w.view(3, &bp, 1000).unwrap().to_string().contains("Practice roll"));
     assert_eq!(bp.settings.dice.modifier, 0);
 }
+
+#[test]
+fn hidden_moves_do_not_invalidate_distant_strangers() {
+    let (mut w, bp) = setup();
+    w.actors.get_mut(&1).unwrap().at = START + 2 * WIDTH;
+    w.actors.get_mut(&1).unwrap().stance.hidden = true;
+    let before = w.audience(&bp);
+    w.act(1, Action::Move { to: START + 3 * WIDTH }, &bp, 500).unwrap();
+    assert!(!before.changed(&w, &bp, 1).contains(&2));
+}
+
+#[test]
+fn disabling_terrain_recall_preserves_visited_regions() {
+    let (mut w, mut bp) = setup();
+    bp.settings.tactics.memory = false;
+    w.actors.get_mut(&1).unwrap().memory.clear();
+    w.observe(1, &bp);
+    let view = w.view(1, &bp, 0).unwrap();
+    assert_eq!(view["visited"], serde_json::json!([0]));
+    assert!(view["cells"][START - 2].is_null());
+}
+
+#[test]
+fn restoring_a_snapshot_preserves_current_blocks_and_conversation_privacy() {
+    let (mut w, bp) = setup();
+    for id in [1, 2] {
+        w.act(id, Action::Party { leader: Some(1) }, &bp, 10).unwrap();
+    }
+    w.restore_access(vec![2]);
+    assert_eq!(w.actors[&2].party, None);
+    assert!(!w.can_identify(1, 2, &bp, 100));
+    w.act(
+        1,
+        Action::Speak {
+            channel: Channel::Global,
+            text: "Hidden during block".into(),
+        },
+        &bp,
+        1000,
+    )
+    .unwrap();
+    w.set_blocked(2, false);
+    assert!(
+        !w.view(2, &bp, 2000)
+            .unwrap()
+            .to_string()
+            .contains("Hidden during block")
+    );
+}

@@ -55,7 +55,23 @@ pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel
             .map(|r| json!({"name":r.name,"tiles":r.tiles}))
             .collect::<Vec<_>>()
     });
+    let mut heroes = std::collections::BTreeMap::<u64, Vec<Value>>::new();
+    if powers.intervene {
+        for (&actor, a) in &g.world.actors {
+            let player = g.world.owner_of(actor);
+            heroes
+                .entry(player)
+                .or_default()
+                .push(json!({"actor":actor,"name":a.name}));
+        }
+        heroes.retain(|player, _| {
+            members
+                .iter()
+                .any(|m| m.player == *player && matches!(m.status.as_str(), "player" | "dm"))
+        });
+    }
     Ok(Json(json!({
+        "heroes":heroes,
         "removed":powers.intervene.then(||g.world.removed_residents()),
         "residents":powers.intervene.then(||g.blueprint.settings.living.residents.iter().map(|r|json!({"name":r.name,"region":r.region,"faction":r.faction})).collect::<Vec<_>>()),
         "assignments":owner.then_some(&g.world.roster.assignments),
@@ -130,11 +146,13 @@ enum Change {
         text: String,
     },
     Relocate {
+        actor: Option<u64>,
         player: u64,
         region: usize,
         at: usize,
     },
     Aid {
+        actor: Option<u64>,
         player: u64,
     },
     Presence {
@@ -208,7 +226,10 @@ impl Change {
         let id = g.id;
         let uid = user.id;
         let owner = g.admin(user);
-        if let Change::Aid { player } | Change::Relocate { player, .. } = &self {
+        if let Change::Aid { player, actor } | Change::Relocate { player, actor, .. } = &self {
+            if g.world.owner_of(actor.unwrap_or(*player)) != *player {
+                return Err(laravel::abort(404));
+            }
             db::query!("SELECT player FROM seats WHERE game={id} AND player={player} AND status IN ('player','dm')")
                 .select_one()
                 .await?
@@ -282,8 +303,8 @@ impl Change {
                 db::query!("UPDATE seats SET status={status}, powers=NULL WHERE game={id} AND player={player}")
                     .update()
                     .await?;
-                if status == "blocked" {
-                    g.world.revoke_shares(player);
+                if status == "blocked" || current == "blocked" {
+                    g.world.set_blocked(player, status == "blocked");
                     g.persist().await?;
                 }
                 format!("seat {player} from {current} to {status}")
@@ -301,7 +322,14 @@ impl Change {
                     .scalar::<World>()
                     .await?
                     .ok_or_else(|| laravel::abort(404))?;
-                restored.clear_shares();
+                #[derive(db::FromRow)]
+                struct Blocked {
+                    player: u64,
+                }
+                let blocked = db::query!("SELECT player FROM seats WHERE game={id} AND status='blocked'")
+                    .select_as::<Blocked>()
+                    .await?;
+                restored.restore_access(blocked.into_iter().map(|b| b.player).collect());
                 restored.resume_at(super::games::now());
                 db::query!("UPDATE games SET world={restored},epoch=epoch+1 WHERE id={id}")
                     .update()
@@ -322,20 +350,29 @@ impl Change {
                 g.persist().await?;
                 "broadcast".into()
             }
-            Change::Aid { player } => {
-                let a = g.world.actors.get_mut(&player).ok_or_else(|| laravel::abort(404))?;
+            Change::Aid { player, actor } => {
+                let actor = actor.unwrap_or(player);
+                let a = g.world.actors.get_mut(&actor).ok_or_else(|| laravel::abort(404))?;
                 a.hp = 20;
                 a.build.fallen = false;
                 a.infected = false;
                 a.supplies = a.supplies.saturating_add(3);
                 g.persist().await?;
-                format!("restore character {player}")
+                format!("restore character {actor} of {player}")
             }
-            Change::Relocate { player, region, at } => {
-                if g.world.fight(player).is_some() {
+            Change::Relocate {
+                player,
+                actor,
+                region,
+                at,
+            } => {
+                let actor = actor.unwrap_or(player);
+                if g.world.fight(actor).is_some() {
                     return Err(laravel::abort(409));
                 }
-                let a = g.world.actors.get_mut(&player).ok_or_else(|| laravel::abort(404))?;
+                let map = g.world.regions.get_mut(region).ok_or_else(|| laravel::abort(422))?;
+                map.discover(g.blueprint.seed.wrapping_add(region as u32));
+                let a = g.world.actors.get_mut(&actor).ok_or_else(|| laravel::abort(404))?;
                 if !g
                     .world
                     .regions
@@ -346,11 +383,13 @@ impl Change {
                     return Err(laravel::abort(422));
                 }
                 a.interrupt_work(&g.blueprint.settings.living, true);
+                a.resting = None;
+                a.follow = None;
                 a.region = region;
                 a.at = at;
-                g.world.observe(player, &g.blueprint);
+                g.world.observe(actor, &g.blueprint);
                 g.persist().await?;
-                format!("move {player} to {region}/{at}")
+                format!("move character {actor} of {player} to {region}/{at}")
             }
             Change::Presence { resident, removed } => {
                 valid(g.world.set_removed(&g.blueprint, resident, removed))?;
