@@ -128,8 +128,8 @@ impl Game {
     pub fn manages(&self, u: &User) -> bool {
         self.admin(u) || self.seat.as_deref() == Some("dm")
     }
-    pub fn allows(&self, u: &User) -> bool {
-        self.manages(u) || self.seat.as_deref() == Some("player")
+    pub fn allows(&self) -> bool {
+        matches!(self.seat.as_deref(), Some("dm" | "player"))
     }
     pub async fn lock(id: u64, uid: u64) -> laravel::Result<Self> {
         db::query!("SELECT g.*, (SELECT status FROM seats WHERE game=g.id AND player={uid}) AS seat FROM games g WHERE g.id={id} FOR UPDATE")
@@ -173,7 +173,7 @@ pub async fn join(
     let uid = user.id;
     db::transaction(async |_| {
         let g = Game::lock(id, uid).await?;
-        if g.allows(&user) {
+        if g.allows() {
             return Ok(Json("player".into()));
         }
         let invited = g.seat.as_deref() == Some("invited");

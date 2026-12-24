@@ -50,7 +50,8 @@ pub struct Rule {
     pub when: Trigger,
     pub chance: u8,
     pub min_level: u8,
-    pub then: Effect,
+    #[serde(alias = "then")]
+    pub effect: Effect,
     pub amount: u8,
     pub text: String,
 }

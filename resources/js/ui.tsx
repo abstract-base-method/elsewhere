@@ -35,6 +35,7 @@ export function Shell({ user, title, children }: { user: Viewer; title: string; 
                 <Brand />
                 <nav>
                     <a href="/atlas">Atlas</a>
+                    {user.role === 'admin' && <a href="/atlas?admin">Admin</a>}
                     <span>{user.name}</span>
                     <button
                         className="icon"
