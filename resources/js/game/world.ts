@@ -1,3 +1,4 @@
+import { chapter, type Chapter } from './Chapters';
 export const width = 16,
     size = 192,
     start = 98;
@@ -47,6 +48,7 @@ export interface Settings {
     allow_global: boolean;
 }
 export type Blueprint = {
+    chapters?: Chapter[];
     theme: number;
     seed: number;
     regions: Region[];
@@ -192,6 +194,7 @@ export function preset(theme: number, seed: number, blank = false): Blueprint {
         settings: { ...settings, ...(blank ? {} : options) },
         ...story,
         ...(blank ? { intro: '', guide: '', enemy: 'Guardian', objective: '', classes: ['Explorer'] } : {}),
+        chapters: blank ? [] : [chapter(theme, story.objective, story.guide)],
         rules: blank
             ? []
             : [

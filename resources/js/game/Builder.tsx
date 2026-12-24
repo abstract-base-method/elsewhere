@@ -1,3 +1,4 @@
+import { Chapters } from './Chapters';
 import { Prompt } from './Story';
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Download, Plus, Trash2 } from 'lucide-react';
@@ -81,7 +82,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                 </button>
             </div>
             <div className="bar">
-                {['Setting', 'Map', 'Mechanics', 'Rules', 'Publish'].map((tab) => (
+                {['Setting', 'Map', 'Chapters', 'Mechanics', 'Rules', 'Publish'].map((tab) => (
                     <button key={tab} className={page === tab ? 'selected' : ''} onClick={() => show(tab)}>
                         {tab}
                     </button>
@@ -260,6 +261,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                     </div>
                 </div>
             )}
+            {page === 'Chapters' && <Chapters bp={bp} change={change} />}
             {page === 'Mechanics' && (
                 <div className="fields panel">
                     {Object.entries(bp.settings).map(([k, value]) => {

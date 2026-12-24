@@ -1,3 +1,4 @@
+import { skills, type Skill } from './Chapters';
 import { Prompt } from './Story';
 import { useArt } from './Art';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -22,6 +23,12 @@ import { path, neighbors, width, blocks, type Tile } from './world';
 
 type Character = { id: number; name: string; hp: number; at: number; party: number | null };
 type Actor = Omit<Character, 'id'> & {
+    journey: {
+        inventory: string[];
+        skills: number[];
+        standing: Record<string, number>;
+        contacts: Record<string, number>;
+    };
     class: string;
     region: number;
     supplies: number;
@@ -32,6 +39,12 @@ type Actor = Omit<Character, 'id'> & {
     journal: string[];
 };
 type View = {
+    chapter: null | {
+        title: string;
+        faction: string;
+        resolved: boolean;
+        choices: { label: string; method: Skill; cost: number }[];
+    };
     actor: Actor;
     level: number;
     others: Character[];
@@ -60,6 +73,8 @@ type Frame = {
 };
 type Action =
     | { character: string; class: number }
+    | { kind: 'Resolve'; choice: number }
+    | { kind: 'Train'; skill: Skill }
     | { kind: 'Move'; to: number }
     | { kind: 'Travel'; region: number }
     | { kind: 'Inspect' | 'Interact'; at: number }
@@ -212,7 +227,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         window.addEventListener('keydown', press);
         return () => window.removeEventListener('keydown', press);
     });
-    const tabs = ['Journal', 'Party', 'Travel', 'Dice', 'AI'];
+    const tabs = ['Journal', 'Party', 'Travel', 'Dice', 'Sheet', 'AI'];
     function speak(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         const text = (new FormData(e.currentTarget).get('say') as string).trim();
@@ -369,15 +384,17 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         </div>
                     ) : (
                         <div className="bar">
-                            {nearby.map((at) => (
-                                <button
-                                    key={at}
-                                    className="selected"
-                                    onClick={() => void act({ kind: 'Interact', at })}
-                                >
-                                    Interact · {view.cells[at]}
-                                </button>
-                            ))}
+                            {nearby
+                                .filter((at) => !view.chapter || view.cells[at] !== 'Beacon')
+                                .map((at) => (
+                                    <button
+                                        key={at}
+                                        className="selected"
+                                        onClick={() => void act({ kind: 'Interact', at })}
+                                    >
+                                        Interact · {view.cells[at]}
+                                    </button>
+                                ))}
                             {view.sight[selection] && (
                                 <button onClick={() => void act({ kind: 'Inspect', at: selection })}>
                                     Inspect {view.cells[selection]}
@@ -395,7 +412,40 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         <Compass />
                         {view.completed ? 'Completed' : 'Objective'}
                     </div>
-                    <h3>{view.quest || 'Explore freely'}</h3>
+                    <h3>{view.chapter?.title || view.quest || 'Explore freely'}</h3>
+                    {view.chapter?.choices.map((c, i) => (
+                        <button key={i} className="outline" onClick={() => void act({ kind: 'Resolve', choice: i })}>
+                            {c.label} · {c.method} · {c.cost} supplies
+                        </button>
+                    ))}
+                    {tab === 'Sheet' && (
+                        <div className="stack">
+                            <h3>Skills</h3>
+                            <p>Train at camp for one supply.</p>
+                            {skills.map((skill, i) => (
+                                <div className="row" key={skill}>
+                                    {skill} +{actor.journey.skills[i]}
+                                    <button className="outline" onClick={() => void act({ kind: 'Train', skill })}>
+                                        Train
+                                    </button>
+                                </div>
+                            ))}
+                            <h3>Relics</h3>
+                            <p>{actor.journey.inventory.join(', ') || 'No relics found.'}</p>
+                            <h3>Standing</h3>
+                            {Object.entries(actor.journey.standing).map(([name, n]) => (
+                                <p key={name}>
+                                    {name} · {n}
+                                </p>
+                            ))}
+                            <h3>Contacts</h3>
+                            {Object.entries(actor.journey.contacts).map(([name, n]) => (
+                                <p key={name}>
+                                    {name} · {n} visits
+                                </p>
+                            ))}
+                        </div>
+                    )}
                     <div className="bar">
                         {tabs.map((t) => (
                             <button key={t} onClick={() => open(t)} className={tab === t ? 'selected' : ''}>

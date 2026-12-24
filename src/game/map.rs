@@ -12,6 +12,8 @@ pub struct Region {
 #[derive(Clone, Serialize, Deserialize, laravel::db::Json)]
 pub struct Blueprint {
     pub theme: u8,
+    #[serde(default)]
+    pub chapters: Vec<super::Chapter>,
     pub seed: u32,
     pub regions: Vec<Region>,
     pub settings: Settings,
@@ -49,6 +51,15 @@ impl Region {
 impl Blueprint {
     pub fn validate(&self) -> Outcome {
         let s = &self.settings;
+        if self.chapters.len() > self.regions.len() {
+            return Err("A chapter needs its own region.");
+        }
+        for (i, chapter) in self.chapters.iter().enumerate() {
+            chapter.validate()?;
+            if !self.regions[i].tiles.contains(&Tile::Beacon) {
+                return Err("Each chapter needs a beacon.");
+            }
+        }
         if self.theme > 4
             || !(1..=8).contains(&self.regions.len())
             || !(1..=12).contains(&self.classes.len())
