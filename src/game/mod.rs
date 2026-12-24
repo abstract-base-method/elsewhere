@@ -167,10 +167,7 @@ impl World {
                 ..Build::default()
             },
             journey: Journey::default(),
-            personal: living::Personal::native(
-                &bp.settings.living,
-                language,
-            ),
+            personal: living::Personal::native(&bp.settings.living, language),
             region: 0,
             at: START,
             hp: 20,
