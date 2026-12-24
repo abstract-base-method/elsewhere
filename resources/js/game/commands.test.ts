@@ -81,3 +81,126 @@ it('rejects out-of-range, compound or unsupported input', () => {
     frame.actor.at = width - 1;
     expect(parseCommand('east', frame, 1)).toBeNull();
 });
+
+function meeting() {
+    const context = scene();
+    return {
+        ...context,
+        actor: { ...context.actor, supplies: 2 },
+        life: {
+            residents: [{ id: 17, name: 'Old Reed', at: start + 1, hostile: true, close: true }],
+            craft: { enabled: true, cost: 1 },
+            research: { enabled: true, cost: 2 },
+            training: { enabled: true, cost: 1 },
+            disguise: true,
+            masked: false,
+            radio: true,
+            languages: ['Harbor speech', 'Runic'],
+            learned: [1],
+        },
+    };
+}
+
+it('only targets a uniquely named adjacent resident of the right kind', () => {
+    const view = meeting();
+    expect(parseCommand('/talk Old Reed', view, 1)).toEqual({ kind: 'Living', order: { kind: 'Talk', resident: 17 } });
+    expect(parseCommand('gift old reed', view, 1)).toEqual({ kind: 'Living', order: { kind: 'Gift', resident: 17 } });
+    expect(parseCommand('challenge Old Reed', view, 1)).toEqual({ kind: 'Challenge', resident: 17 });
+    for (const input of ['talk 17', 'talk Reed', 'challenge Ash Green', 'revive Old Reed', 'party join Old Reed']) {
+        expect(parseCommand(input, view, 1)).toBeNull();
+    }
+    view.actor.supplies = 0;
+    expect(parseCommand('gift Old Reed', view, 1)).toBeNull();
+    const resident = view.life.residents[0];
+    resident.hostile = false;
+    expect(parseCommand('challenge Old Reed', view, 1)).toBeNull();
+    resident.close = false;
+    expect(parseCommand('talk Old Reed', view, 1)).toBeNull();
+    resident.close = true;
+    resident.name = 'Ash Green';
+    expect(parseCommand('talk Ash Green', view, 1)).toBeNull();
+    expect(parseCommand('party join Ash Green', view, 1)).toBeNull();
+    resident.name = 'Old Reed';
+    view.sight[resident.at] = false;
+    expect(parseCommand('talk Old Reed', view, 1)).toBeNull();
+});
+
+it('uses the server-projected ability index only on an affordable turn', () => {
+    const combat = { turn: true, abilities: [{ index: 6, name: 'Sunlit blade', cost: 2 }] };
+    const view = { ...meeting(), combat };
+    expect(parseCommand('ability Sunlit Blade', view, 1)).toEqual({ kind: 'Ability', index: 6 });
+    expect(parseCommand('ability 6', view, 1)).toBeNull();
+    expect(parseCommand('ability Sunlit Blade', meeting(), 1)).toBeNull();
+    combat.turn = false;
+    expect(parseCommand('ability Sunlit Blade', view, 1)).toBeNull();
+    combat.turn = true;
+    view.actor.supplies = 1;
+    expect(parseCommand('ability Sunlit Blade', view, 1)).toBeNull();
+    view.actor.supplies = 3;
+    combat.abilities.push({ ...combat.abilities[0], index: 8 });
+    expect(parseCommand('ability Sunlit Blade', view, 1)).toBeNull();
+});
+
+it('resolves only available chapter choices and connected routes', () => {
+    const chapter = {
+        resolved: false,
+        choices: [
+            { label: 'Cross the lake', cost: 3 },
+            { label: 'Stay here', cost: 1 },
+        ],
+    };
+    const view = { ...meeting(), chapter, departures: [{ name: 'Bridge', region: 1 }] };
+    expect(parseCommand('choose 2', view, 1)).toEqual({ kind: 'Resolve', choice: 1 });
+    expect(parseCommand('choose stay here', view, 1)).toEqual({ kind: 'Resolve', choice: 1 });
+    for (const input of ['choose 0', 'choose 3', 'choose Cross the lake', 'choose here'])
+        expect(parseCommand(input, view, 1)).toBeNull();
+    chapter.resolved = true;
+    expect(parseCommand('choose 2', view, 1)).toBeNull();
+    expect(parseCommand('travel 2', view, 1)).toEqual({ kind: 'Travel', region: 1 });
+    view.departures.pop();
+    expect(parseCommand('travel 2', view, 1)).toBeNull();
+});
+
+it('checks activity permissions, language knowledge and costs', () => {
+    const view = meeting();
+    expect(parseCommand('craft', view, 1)).toEqual({ kind: 'Living', order: { kind: 'Begin', task: 'Craft' } });
+    expect(parseCommand('research', view, 1)).toEqual({ kind: 'Living', order: { kind: 'Begin', task: 'Research' } });
+    expect(parseCommand('disguise', view, 1)).toEqual({ kind: 'Living', order: { kind: 'Disguise' } });
+    expect(parseCommand('tune 0', view, 1)).toEqual({ kind: 'Living', order: { kind: 'Tune', frequency: 0 } });
+    expect(parseCommand('language Runic', view, 1)).toEqual({ kind: 'Living', order: { kind: 'Language', index: 1 } });
+    view.life.craft.enabled = false;
+    view.life.masked = true;
+    view.actor.supplies = 1;
+    for (const input of ['craft', 'research', 'disguise', 'tune 9', 'language Harbor speech'])
+        expect(parseCommand(input, view, 1)).toBeNull();
+    view.actor.at = start + width;
+    expect(parseCommand('train Force', view, 1)).toBeNull();
+});
+
+it('limits named following to the current party leader and excludes unsafe orders', () => {
+    const view = { ...meeting(), tactics: { stealth: true } };
+    expect(parseCommand('follow Ash Green', view, 1)).toBeNull();
+    view.actor.party = 8;
+    expect(parseCommand('follow Ash Green', view, 1)).toEqual({ kind: 'Follow', leader: 8 });
+    expect(parseCommand('formation left', view, 1)).toEqual({ kind: 'Tactic', order: { Formation: 'Left' } });
+    expect(parseCommand('sneak', view, 1)).toEqual({ kind: 'Tactic', order: { Sneak: true } });
+    expect(parseCommand('search', view, 1)).toEqual({ kind: 'Tactic', order: 'Search' });
+    view.tactics.stealth = false;
+    for (const input of [
+        'search',
+        'sneak',
+        'reveal',
+        'vote',
+        'delegate Ash Green',
+        'consent',
+        'steal Ash Green',
+        'loot Ash Green',
+        'sabotage Ash Green',
+        'speak hi',
+        'gift Old Reed; flee',
+        'talk Old Reed\nstrike',
+        'party join 8',
+    ]) {
+        expect(parseCommand(input, view, 1)).toBeNull();
+    }
+});

@@ -9,7 +9,7 @@ import { ReportForm } from './Reports';
 import { skills, type Skill } from './Chapters';
 import { Prompt } from './Story';
 import { useArt } from './Art';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import {
@@ -150,6 +150,33 @@ function subscribe(channel: string, refresh: () => void, onStatus: (s: string) =
     return () => echo.disconnect();
 }
 const moves = { ArrowLeft: -1, ArrowUp: -width, ArrowDown: width, ArrowRight: 1, a: -1, w: -width, d: 1, s: width };
+function TurnClock({
+    fight,
+    paused,
+    reconcile,
+}: {
+    fight: NonNullable<View['combat']>;
+    paused: boolean;
+    reconcile: () => void;
+}) {
+    const [left, display] = useState(Math.ceil(fight.remaining / 1000));
+    const expired = useEffectEvent(reconcile);
+    useEffect(() => {
+        if (paused) return;
+        const end = performance.now() + fight.remaining;
+        const interval = setInterval(() => {
+            const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+            display(seconds);
+            if (!seconds) {
+                clearInterval(interval);
+                expired();
+            }
+        }, 200);
+        return () => clearInterval(interval);
+    }, [fight, paused]);
+    return paused ? 'Paused' : left + 's';
+}
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function Play({ game, user }: { game: number; user: Viewer }) {
     const base = '/games/' + game;
@@ -163,7 +190,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         [dest, address] = useState('Local');
     const seq = useRef(0),
         walking = useRef(0),
-        pending = useRef(false);
+        pending = useRef<{ passive: boolean; response: Promise<Frame> } | null>(null);
     const view = frame?.view;
     const actor = view?.actor;
     async function refresh() {
@@ -232,17 +259,33 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         return () => window.removeEventListener('pagehide', leave);
     }, [frame?.epoch, Boolean(frame?.view), base, frame?.focus]);
     async function act(action: Action) {
-        if (!frame || pending.current) return;
+        if (!frame) return;
+        const passive = 'kind' in action && action.kind === 'Heartbeat';
+        if (pending.current) {
+            if (passive) return;
+            if (!pending.current.passive) {
+                fail('Another action is in progress. Try again when it finishes.');
+                return;
+            }
+            // An idle heartbeat may finish first. Never transfer a queued
+            // command to another character or across a restored world.
+            const latest = await pending.current.response.catch(() => null);
+            if (!latest || pending.current || latest.epoch !== frame.epoch || latest.focus !== frame.focus) {
+                fail('Your view changed. Review your action and try again.');
+                return;
+            }
+        }
         if ('company' in action) walking.current++;
-        pending.current = true;
-        if (!('kind' in action) || action.kind !== 'Heartbeat') fail('');
+        if (!passive) fail('');
         try {
-            const next = await request<Frame>(base + '/command', {
+            const response = request<Frame>(base + '/command', {
                 action,
                 actor: frame.focus,
                 epoch: frame.epoch,
                 nonce: crypto.randomUUID(),
             });
+            pending.current = { passive, response };
+            const next = await response;
             seq.current++;
             setFrame(next);
             return next.view;
@@ -250,7 +293,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
             fail(String(e));
             void refresh();
         } finally {
-            pending.current = false;
+            pending.current = null;
         }
     }
     useEffect(() => {
@@ -309,26 +352,32 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
             return false;
         }
         walking.current++;
-        if (command.kind === 'Move') void walk(command.to, true);
-        else void act(command);
-        return true;
+        return act(command);
     }
-    function speak(e: FormEvent<HTMLFormElement>) {
+    async function speak(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        const text = (new FormData(e.currentTarget).get('say') as string).trim();
-        if (text.startsWith('/')) {
-            if (!issue(text)) return;
-        } else
-            void act({
-                kind: 'Speak',
-                text,
-                channel: dest.startsWith('!')
-                    ? { Letter: Number(dest.slice(1)) }
-                    : dest.startsWith('@')
-                      ? { Direct: Number(dest.slice(1)) }
-                      : dest,
-            });
-        e.currentTarget.reset();
+        const form = e.currentTarget;
+        const input = form.elements.namedItem('say');
+        if (!(input instanceof HTMLInputElement)) return;
+        const draft = input.value;
+        const text = draft.trim();
+        if (!text) return;
+        if (!text.startsWith('/') && new FormData(form).get('audience') !== dest) {
+            fail('Choose an available audience before sending.');
+            return;
+        }
+        const acknowledged = text.startsWith('/')
+            ? await issue(text)
+            : await act({
+                  kind: 'Speak',
+                  text,
+                  channel: dest.startsWith('!')
+                      ? { Letter: Number(dest.slice(1)) }
+                      : dest.startsWith('@')
+                        ? { Direct: Number(dest.slice(1)) }
+                        : dest,
+              });
+        if (acknowledged && input.value === draft) input.value = '';
     }
     if (!frame) return <p>{error || 'Opening map…'}</p>;
     if (!actor || !view)
@@ -440,7 +489,11 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         <div className="panel stack">
                             <h3>
                                 {fight.enemy} · {fight.hp} HP · {fight.turn ? 'Your turn' : 'Waiting'} ·{' '}
-                                {Math.ceil(fight.remaining / 1000)}s
+                                <TurnClock
+                                    fight={fight}
+                                    paused={view.paused}
+                                    reconcile={() => void act({ kind: 'Heartbeat' })}
+                                />
                             </h3>
                             <div className="bar">
                                 {fight.attack && <span>Counterattack · {fight.attack}</span>}
@@ -572,8 +625,8 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                                 key={[frame.focus, frame.epoch, actor.region, actor.at].join('-')}
                                 purpose="Interpret"
                                 game={game}
-                                canAccept={(text) => parseCommand(text, view, frame.focus) !== null}
-                                accept={issue}
+                                resolveCommand={(text) => parseCommand(text, view, frame.focus)}
+                                accept={(text) => void issue(text)}
                             />
                         </>
                     )}
@@ -601,12 +654,22 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                                     /party create · /party join NAME · /party leave · /follow · /unfollow · /revive NAME
                                 </p>
                                 <p>/rest · /treat · /train insight · /strike · /defend · /flee · /roll 2d6</p>
+                                <p>/talk NAME · /gift NAME · /challenge NAME · /ability NAME · /choose 2</p>
                                 <p>
-                                    Columns, rows and destinations start at one. Use exact names for nearby travelers.
+                                    /craft · /research · /formation left · /sneak · /search · /tune 3 · /language NAME
+                                </p>
+                                <p>
+                                    Columns, rows and destinations start at one. Use exact names for nearby travelers
+                                    and residents.
                                 </p>
                             </details>
-                            <form className="stack" onSubmit={speak}>
-                                <select aria-label="Audience" value={dest} onChange={(e) => address(e.target.value)}>
+                            <form key={frame.focus} className="stack" onSubmit={(e) => void speak(e)}>
+                                <select
+                                    name="audience"
+                                    aria-label="Audience"
+                                    value={dest}
+                                    onChange={(e) => address(e.target.value)}
+                                >
                                     {!view.life.allow_local && (
                                         <option disabled value="Local">
                                             Choose a channel

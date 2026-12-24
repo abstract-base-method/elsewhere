@@ -1,10 +1,12 @@
 mod drafts;
+mod interpretation;
 use super::{
     games::{Game, valid},
     play::notify,
 };
 use crate::{access, config::services::Story, models::User};
 pub use drafts::GridDraft;
+use interpretation::Interpretation;
 use laravel::config::Section;
 use laravel::{ai, auth::Authenticated, config::ai::OpenAi, crypt, db, prelude::*, time::ToSpan};
 use serde::{Deserialize, Serialize};
@@ -163,6 +165,7 @@ pub async fn generate(
     let subject = || subject.map(usize::from).ok_or_else(|| laravel::abort(422));
     let mut original_epoch = None;
     let mut original_actor = None;
+    let mut interpretation = None;
     let draft = drafts::Draft::for_purpose(purpose);
     let (billing, context) = if let Some(kind) = draft {
         (uid, kind.instructions(&user, game).await?)
@@ -204,14 +207,24 @@ pub async fn generate(
             original_actor = Some(actor_id);
             let actor = g.world.actors.get(&actor_id).ok_or_else(|| laravel::abort(409))?;
             let task = match purpose {
-                Purpose::Interpret => concat!(
-                    "Translate the request to one exact journal command. Return one line only. ",
-                    "Use north, south, east, west, rest, treat, defend, strike, flee, follow, unfollow, ",
-                    "party create, party leave, party join NAME, revive NAME, inspect TARGET, interact TARGET, ",
-                    "travel REGION, roll NdM or train SKILL. TARGET is here, a compass direction or column,row. ",
-                    "SKILL is force, finesse or insight. Use only names, region numbers, coordinates or dice ",
-                    "specified by the requester. Never invent targets. Return unknown for ambiguous or multiple actions."
-                ).to_string(),
+                Purpose::Interpret => {
+                    interpretation = Some(Interpretation::capture(&g, actor_id, &prompt)?);
+                    concat!(
+                        "Translate one action to one exact journal command. Return a single line, no explanation. ",
+                        "Use north, south, east, west, rest, treat, defend, strike, flee, follow, follow NAME, ",
+                        "unfollow, party create, party leave, party join NAME, revive NAME, formation POSITION, ",
+                        "talk NAME, gift NAME, challenge NAME, craft, research, disguise, search, sneak, reveal, ",
+                        "ability NAME, choose LABEL, inspect TARGET, interact TARGET, travel REGION, ",
+                        "roll NdM, train SKILL, tune FREQUENCY or language NAME. ",
+                        "Talk, gift and challenge only target residents. Follow only targets the party leader. ",
+                        "POSITION is trail, left, right or rear. TARGET is here, a compass direction or column,row. ",
+                        "SKILL is force, finesse or insight. FREQUENCY is 0 to 8. ",
+                        "Use the requester's exact names, labels, numbers or dice. A choice or region can be ",
+                        "its exact name or number starting at one. Never invent targets or translate chat, ",
+                        "PvP or administration. Return unknown for unsupported, ambiguous or multiple actions."
+                    )
+                    .to_string()
+                }
                 Purpose::Discovery => {
                     let scene = valid(g.world.discovery_scene(actor_id, &g.blueprint, subject()?))?;
                     format!(
@@ -243,7 +256,7 @@ pub async fn generate(
     let p = profile(billing).await?;
     let provider = p.provider;
     let pending = if draft.is_some() {
-        ai::agent(context).prompt(prompt).max_tokens(600)
+        ai::agent(context).prompt(prompt.as_str()).max_tokens(600)
     } else {
         ai::prompt(format!("{context}\nPlayer request: {prompt}")).max_tokens(220)
     }
@@ -307,8 +320,10 @@ pub async fn generate(
         .await
         .map_err(|_| laravel::abort_with(503, "Narration unavailable. Play can continue."))?;
     record_usage(receipt, response.usage.total_tokens() as i64).await?;
-    if matches!(purpose, Purpose::Enrich | Purpose::Dialogue | Purpose::Discovery)
-        && let Some(game_id) = game
+    if matches!(
+        purpose,
+        Purpose::Enrich | Purpose::Dialogue | Purpose::Discovery | Purpose::Interpret
+    ) && let Some(game_id) = game
     {
         let g = Game::read(game_id, &user).await?;
         if Some(g.epoch) != original_epoch {
@@ -322,6 +337,15 @@ pub async fn generate(
         }
         if !g.allows() || original_actor != Some(g.world.focus(uid)) {
             return Err(laravel::abort(404));
+        }
+        if let Some(original) = interpretation {
+            let current = Interpretation::capture(&g, g.world.focus(uid), &prompt)?;
+            let suggestion = if current == original && current.accepts(&prompt, &response.output) {
+                response.output.trim()
+            } else {
+                "unknown"
+            };
+            return Ok(Json(json!({"text":suggestion})));
         }
     }
     let text: String = response.output.chars().take(800).collect();

@@ -1,3 +1,4 @@
+import type { Command } from './commands';
 import { useEffect, useState, type FormEvent } from 'react';
 import { request } from '../connection';
 
@@ -101,7 +102,7 @@ export function Prompt({
     draft,
     subject,
     suggest,
-    canAccept,
+    resolveCommand,
 }: {
     purpose: Purpose;
     game?: number;
@@ -109,9 +110,10 @@ export function Prompt({
     subject?: number;
     suggest?: (duty: Duty, line: string) => void;
     accept?: (text: string) => void;
-    canAccept?: (text: string) => boolean;
+    resolveCommand?: (text: string) => Command | null;
 }) {
     const [text, set] = useState(''),
+        [proposed, remember] = useState<Command | null>(null),
         [duty, setDuty] = useState<Duty>(),
         [pending, wait] = useState(false),
         [error, fail] = useState('');
@@ -127,6 +129,9 @@ export function Prompt({
                 purpose,
                 subject,
             });
+            // Resolve against the scene at submission. A later character with
+            // the same display name cannot inherit this suggestion.
+            remember(resolveCommand?.(reply.text) ?? null);
             setDuty(reply.duty);
             set(reply.text);
         } catch (err) {
@@ -181,7 +186,8 @@ export function Prompt({
                                 Copy into direction
                             </button>
                         )}
-                        {canAccept && !canAccept(text) ? (
+                        {resolveCommand &&
+                        (!proposed || JSON.stringify(proposed) !== JSON.stringify(resolveCommand(text))) ? (
                             <p role="status">No valid action for your current position.</p>
                         ) : (
                             accept && (

@@ -6,6 +6,8 @@ Picking a lock can draw a sentry. While one group faces it, the rest of the worl
 
 Approach the encounter and interact to join. On your turn, select `Strike`, `Defend` or `Flee`. Watch the turn timer. A late response can cost you the turn. Direct attacks on other travelers depend on the world rules.
 
+The countdown reflects the last server deadline. At zero, the game checks whose turn it is. A slow connection can delay the update. The server decides whether your action arrived in time.
+
 ## Help a traveler
 
 Use `Party` to find a downed traveler nearby. Choose `Revive` if you can spare the supplies. The consequences of falling depend on this world's rules.
