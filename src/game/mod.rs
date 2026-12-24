@@ -251,7 +251,7 @@ impl World {
         let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
         Ok(json!({
             "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level_with(bp), "others": others, "cells": cells,
-            "tactics":bp.settings.tactics,"heights":sight.iter().enumerate().map(|(i,seen)|if *seen {map.height(i)} else {0}).collect::<Vec<_>>(),
+            "tactics":bp.settings.tactics.player_controls(),"heights":sight.iter().enumerate().map(|(i,seen)|if *seen {map.height(i)} else {0}).collect::<Vec<_>>(),
             "sight": sight, "routes": routes, "visited": a.memory.keys().collect::<Vec<_>>(), "combat": combat, "time": self.time,
             "weather": bp.settings.weather, "quest": bp.objective, "completed": self.completed,
             "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,
