@@ -23,7 +23,7 @@ import {
     Users,
 } from 'lucide-react';
 import { csrf, request, type Viewer } from '../connection';
-import { Posture, TargetActions, type Tactics, type Stance, type Tactic } from './Tactics';
+import { Posture, TargetActions, type PlayerControls, type Stance, type Tactic } from './Tactics';
 import { Grid } from './Grid';
 import { path, neighbors, width, blocks, type Tile } from './world';
 
@@ -67,7 +67,7 @@ type View = {
     others: Character[];
     cells: (Tile | null)[];
     heights: number[];
-    tactics: Tactics;
+    tactics: PlayerControls;
     sight: boolean[];
     routes: string[];
     visited: number[];

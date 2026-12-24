@@ -19,6 +19,7 @@ export const defaults = {
     fog_penalty: 2,
 };
 export type Tactics = typeof defaults;
+export type PlayerControls = Pick<Tactics, 'timeout' | 'consent' | 'theft' | 'looting' | 'sabotage' | 'stealth'>;
 export type Stance = { consent: boolean; hidden: boolean; formation: (typeof ranks)[number]; delegate: number | null };
 export type Tactic =
     | { Consent: boolean }
@@ -62,7 +63,7 @@ export function TacticsEditor({ value = defaults, update }: { value?: Tactics; u
         </fieldset>
     );
 }
-type Props = { rules: Tactics; stance: Stance; act: (order: Tactic) => void };
+type Props = { rules: PlayerControls; stance: Stance; act: (order: Tactic) => void };
 export function Posture({ rules, stance, act }: Props) {
     return (
         <div className="stack">
