@@ -20,4 +20,4 @@ npm run build
 "$bin" & server=$!
 trap 'kill "$server" "$worker" "$reverb" 2>/dev/null || true' EXIT
 curl -fsS --retry 12 --retry-delay 1 --retry-connrefused "$APP_URL/up" >/dev/null
-python dev/load/players.py --players 8 --regions 2 --rounds 2 --refresh --reconnect
+python dev/load/players.py --players 8 --regions 2 --rounds 2 --refresh --reconnect --check-presets

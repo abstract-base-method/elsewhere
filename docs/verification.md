@@ -49,7 +49,7 @@ Use a disposable Linux machine with a file descriptor limit above 4096. Run the 
 3. Use a Python 3.11 or newer virtual environment. Install `python -m pip install -r dev/load/requirements.txt`. Run a small check first, then repeat for crowded and dispersed play.
 
 ```sh
-python dev/load/players.py --players 12 --rounds 2
+python dev/load/players.py --players 12 --rounds 2 --check-presets
 python dev/load/players.py --players 500 --regions 1 --rounds 10
 python dev/load/players.py --players 500 --regions 8 --rounds 10
 ```
@@ -57,3 +57,5 @@ python dev/load/players.py --players 500 --regions 8 --rounds 10
 Each player has an independent cookie jar and loopback interface, logs in through Laravel and subscribes through the actual private authorization route. The driver releases a simultaneous wave of movement requests, waits for all authorized views and waits at least 200 ms before the next wave. This is a closed-loop burst test. A slow server reduces throughput. During the movement phase each response is the player's view and each WebSocket consumes invalidations. After the movement phase the driver sends one world notice and measures both the socket notification and the subsequent authorized HTTP read for every recipient. These measurements exclude browser rendering. Delete the disposable installation after the run.
 
 For a heavier trial, add `--refresh --reconnect`. This mode refreshes the filtered view after movement invalidations using the browser's 75 ms coalescing interval. It measures these reads separately, then reconnects the entire group to private channels before issuing the notice. The driver includes a resident in each region and reports application response bytes before TLS or HTTP compression. It uses the movement requests themselves as proof of activity and does not send additional idle heartbeats.
+
+With `--check-presets`, the driver loads the TypeScript constructors through Vite in middleware mode, sends each theme and a blank world to the authenticated blueprint validator, then submits the normalized results a second time. It verifies stable import, class names, resident counts and terrain. CI runs this before the live trial.

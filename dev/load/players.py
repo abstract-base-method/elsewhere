@@ -6,6 +6,7 @@ import math
 import os
 import re
 import secrets
+import subprocess
 import time
 from urllib.parse import urlparse
 
@@ -159,7 +160,26 @@ class Player:
         await self.http.close()
 
 
-async def run(db, count, regions, rounds, active, reconnect):
+async def check_presets(host):
+    # Load the actual editor constructors without opening a network listener.
+    worlds = json.loads(subprocess.check_output(['node', 'dev/load/presets.mjs']))
+    if len(worlds) != 6:
+        raise RuntimeError('Expected five themes and a blank world')
+    for index, draft in enumerate(worlds):
+        try:
+            checked = await host.post('/blueprints', dict(blueprint=draft))
+            reloaded = await host.post('/blueprints', dict(blueprint=checked))
+        except aiohttp.ClientResponseError as error:
+            raise RuntimeError(f'Editor world {index} rejected with HTTP {error.status}') from error
+        if (checked != reloaded or checked['theme'] != draft['theme']
+                or checked['classes'] != draft['classes']
+                or [r['tiles'] for r in checked['regions']] != [r['tiles'] for r in draft['regions']]
+                or len(checked['settings']['living']['residents']) != len(draft['settings']['living']['residents'])):
+            raise RuntimeError(f'Editor world {index} changed during round trip')
+    print('Editor worlds validated', len(worlds), flush=True)
+
+
+async def run(db, count, regions, rounds, active, reconnect, presets):
     tag = secrets.token_hex(6)
     password = secrets.token_hex(24)
     hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=4)).decode()
@@ -184,6 +204,8 @@ async def run(db, count, regions, rounds, active, reconnect):
                              dict(name=f'Keeper {i}', faction='Guild', region=i, home=100, work=101,
                                   routine='Day', important=True, sight=4) for i in range(regions)])), rules=[], intro='Start', enemy='Warden', objective='Explore', guide='East')
         host = players[0]
+        if presets:
+            await check_presets(host)
         game = await host.post('/games', dict(title='Local concurrency trial', visibility='Private', capacity=0, blueprint=blueprint))
         host.path = f'/games/{game}'
         await host.post(host.path+'/command', dict(nonce=secrets.token_hex(16),epoch=1,action={'character':'Host','class':0}))
@@ -258,6 +280,7 @@ if __name__ == '__main__':
     parser.add_argument('--rounds', type=int, default=10)
     parser.add_argument('--refresh', action='store_true', help='Coalesce live HTTP reads like the browser')
     parser.add_argument('--reconnect', action='store_true', help='Resubscribe the entire group before the notice')
+    parser.add_argument('--check-presets', action='store_true', help='Round-trip editor presets before play')
     args = parser.parse_args()
     url = os.environ['DATABASE_URL']
     parsed = urlparse(url)
@@ -266,4 +289,4 @@ if __name__ == '__main__':
     if not 1 <= args.players <= 2000 or args.rounds < 1:
         parser.error('Choose a valid local trial size')
     with psycopg.connect(url) as connection:
-        asyncio.run(run(connection, args.players,args.regions,args.rounds,args.refresh,args.reconnect))
+        asyncio.run(run(connection, args.players,args.regions,args.rounds,args.refresh,args.reconnect,args.check_presets))

@@ -7,7 +7,7 @@ import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseEnv } from 'node:util';
 
-test('Reverb setup keeps existing credentials private and changes only an empty local template', (t) => {
+await test('Reverb setup keeps existing credentials private and changes only an empty local template', (t) => {
     const cwd = mkdtempSync(join(tmpdir(), 'elsewhere-reverb-'));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
     const env = join(cwd, '.env');
