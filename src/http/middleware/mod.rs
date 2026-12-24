@@ -13,5 +13,10 @@ pub async fn current_session(request: Request, next: Next) -> laravel::Result<Re
         request.session()?.invalidate()?;
         return Err(laravel::abort(403));
     }
-    Ok(next.run(request).await)
+    Ok(next.run(request).await.with_headers([
+        ("cache-control", "private, no-store"),
+        ("referrer-policy", "no-referrer"),
+        ("x-content-type-options", "nosniff"),
+        ("x-frame-options", "DENY"),
+    ]))
 }

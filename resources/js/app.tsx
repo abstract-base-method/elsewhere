@@ -14,3 +14,9 @@ if (import.meta.env.DEV && typeof document !== 'undefined') {
         router.reload();
     });
 }
+
+if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.register('/worker.js').catch(() => {
+        // Installation is optional. Browsers with storage disabled can still play.
+    });
+}
