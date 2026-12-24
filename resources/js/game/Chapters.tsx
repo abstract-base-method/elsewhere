@@ -1,3 +1,4 @@
+import { CircleAlert, Check, Map as MapIcon, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { type Blueprint } from './world';
 
@@ -79,24 +80,47 @@ export function chapter(theme: number, objective: string, clue: string): Chapter
         ],
     };
 }
-export function Chapters({ bp, change }: { bp: Blueprint; change: (v: Partial<Blueprint>) => void }) {
-    const [area, select] = useState(0);
+export function Chapters({
+    bp,
+    change,
+    openMap,
+}: {
+    bp: Blueprint;
+    change: (v: Partial<Blueprint>) => void;
+    openMap: (region: number) => void;
+}) {
+    const [selected, select] = useState(0);
     const chapters = bp.chapters ?? [];
+    const area = Math.max(0, Math.min(selected, chapters.length - 1));
     const current = chapters[area];
+    const tiles = bp.regions[area].tiles;
+    const dependencies = bp.settings.living?.errands ?? [];
+    const required = dependencies.some((q) => q.requires?.[0] === chapters.length - 1);
+    const choiceRequired = (i: number) => dependencies.some((q) => q.requires?.[0] === area && q.requires[1] === i);
+    function removeChoice(index: number) {
+        const living = bp.settings.living;
+        const choices = current.choices.filter((_, i) => i !== index);
+        if (!living) return update({ choices });
+        const errands = living.errands.map((q) =>
+            q.requires && q.requires[0] === area && q.requires[1] > index
+                ? { ...q, requires: [area, q.requires[1] - 1] as [number, number] }
+                : q,
+        );
+        change({
+            chapters: chapters.map((c, i) => (i === area ? { ...c, choices } : c)),
+            settings: { ...bp.settings, living: { ...living, errands } },
+        });
+    }
     const update = (draft: Partial<Chapter>) =>
         change({ chapters: chapters.map((c, i) => (i === area ? { ...c, ...draft } : c)) });
     const choice = (index: number, delta: Partial<Choice>) =>
         update({ choices: current.choices.map((c, i) => (i === index ? { ...c, ...delta } : c)) });
     return (
-        <div className="panel stack">
-            <p>
-                Place a guide, a cache and a beacon on the map. A guide reveals a clue. A cache holds the relic. The
-                first successful choice at the beacon resolves this chapter for everyone.
-            </p>
-            <div className="bar">
+        <div className="stack">
+            <div className="editor-sections" role="group" aria-label="Chapters">
                 {chapters.map((_, i) => (
-                    <button key={i} className={i === area ? 'selected' : ''} onClick={() => select(i)}>
-                        {bp.regions[i]?.name}
+                    <button key={i} aria-pressed={i === area} onClick={() => select(i)}>
+                        <small>{i + 1}</small> {bp.regions[i]?.name}
                     </button>
                 ))}
                 {chapters.length < bp.regions.length && (
@@ -106,96 +130,166 @@ export function Chapters({ bp, change }: { bp: Blueprint; change: (v: Partial<Bl
                             change({ chapters: [...chapters, chapter(bp.theme, bp.objective, bp.guide)] });
                         }}
                     >
-                        Add chapter
-                    </button>
-                )}
-                {chapters.length > 0 && (
-                    <button
-                        onClick={() => {
-                            select(0);
-                            change({ chapters: chapters.slice(0, -1) });
-                        }}
-                    >
-                        Remove last chapter
+                        <Plus aria-hidden /> Add chapter
                     </button>
                 )}
             </div>
-            {current && (
-                <>
+            {current ? (
+                <div className="editor-sheet stack">
+                    <div className="chapter-landmarks">
+                        {(['Guide', 'Cache', 'Beacon'] as const).map((tile) => {
+                            const Status = tiles.includes(tile) ? Check : CircleAlert;
+                            return (
+                                <span key={tile} data-present={tiles.includes(tile)}>
+                                    <Status aria-hidden />
+                                    {tile}
+                                    {!tiles.includes(tile) && ' missing'}
+                                </span>
+                            );
+                        })}
+                        <button type="button" onClick={() => openMap(area)}>
+                            <MapIcon aria-hidden /> Edit map
+                        </button>
+                    </div>
+                    <p>A guide reveals the clue. A cache holds the relic. Every chapter needs a beacon.</p>
                     <div className="fields">
-                        {(['contact', 'clue', 'relic', 'objective', 'faction'] as const).map((field) => (
+                        <label>
+                            Chapter objective
+                            <textarea
+                                rows={2}
+                                maxLength={300}
+                                value={current.objective}
+                                onChange={(e) => update({ objective: e.target.value })}
+                            />
+                        </label>
+                        <label>
+                            Guide clue
+                            <textarea
+                                maxLength={300}
+                                rows={2}
+                                value={current.clue}
+                                onChange={(e) => update({ clue: e.target.value })}
+                            />
+                        </label>
+                    </div>
+                    <div className="fields">
+                        {(['contact', 'relic', 'faction'] as const).map((field) => (
                             <label key={field} className="setting">
-                                {field}
-                                <input value={current[field]} onChange={(e) => update({ [field]: e.target.value })} />
+                                {field[0].toUpperCase() + field.slice(1)}
+                                <input
+                                    maxLength={60}
+                                    value={current[field]}
+                                    onChange={(e) => update({ [field]: e.target.value })}
+                                />
                             </label>
                         ))}
                     </div>
-                    {current.choices.map((item, i) => (
-                        <div className="panel stack" key={i}>
-                            <div className="fields">
+                    <h3>Decisions at the beacon</h3>
+                    <div className="chapter-choices">
+                        {current.choices.map((item, i) => (
+                            <div className="panel stack" key={i}>
+                                <span className="builder-caption">
+                                    Path {i + 1} · {item.method}
+                                </span>
+                                <div className="fields">
+                                    <label>
+                                        Choice
+                                        <input
+                                            maxLength={70}
+                                            value={item.label}
+                                            onChange={(e) => choice(i, { label: e.target.value })}
+                                        />
+                                    </label>
+                                    <label>
+                                        Skill
+                                        <select
+                                            value={item.method}
+                                            onChange={(e) => choice(i, { method: e.target.value as Skill })}
+                                        >
+                                            {skills.map((s) => (
+                                                <option key={s}>{s}</option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <label>
+                                        Supply cost
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            max={20}
+                                            value={item.cost}
+                                            onChange={(e) => choice(i, { cost: Number(e.target.value) })}
+                                        />
+                                    </label>
+                                    <label>
+                                        Standing change
+                                        <input
+                                            type="number"
+                                            min={-20}
+                                            max={20}
+                                            value={item.faction_change}
+                                            onChange={(e) => choice(i, { faction_change: Number(e.target.value) })}
+                                        />
+                                    </label>
+                                </div>
                                 <label>
-                                    Choice
-                                    <input value={item.label} onChange={(e) => choice(i, { label: e.target.value })} />
+                                    Outcome
+                                    <textarea
+                                        maxLength={400}
+                                        value={item.outcome}
+                                        onChange={(e) => choice(i, { outcome: e.target.value })}
+                                    />
                                 </label>
-                                <label>
-                                    Skill
-                                    <select
-                                        value={item.method}
-                                        onChange={(e) => choice(i, { method: e.target.value as Skill })}
+                                {current.choices.length > 1 && (
+                                    <button
+                                        className="editor-remove"
+                                        disabled={choiceRequired(i)}
+                                        onClick={() => removeChoice(i)}
                                     >
-                                        {skills.map((s) => (
-                                            <option key={s}>{s}</option>
-                                        ))}
-                                    </select>
-                                </label>
-                                <label>
-                                    Supply cost
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        max={20}
-                                        value={item.cost}
-                                        onChange={(e) => choice(i, { cost: Number(e.target.value) })}
-                                    />
-                                </label>
-                                <label>
-                                    Standing change
-                                    <input
-                                        type="number"
-                                        min={-20}
-                                        max={20}
-                                        value={item.faction_change}
-                                        onChange={(e) => choice(i, { faction_change: Number(e.target.value) })}
-                                    />
-                                </label>
+                                        Remove choice
+                                    </button>
+                                )}
+                                {choiceRequired(i) && (
+                                    <small>
+                                        A quest uses this choice. Change its unlock condition in Society first.
+                                    </small>
+                                )}
                             </div>
-                            <label>
-                                Outcome
-                                <textarea
-                                    value={item.outcome}
-                                    onChange={(e) => choice(i, { outcome: e.target.value })}
-                                />
-                            </label>
-                            {current.choices.length > 1 && (
-                                <button onClick={() => update({ choices: current.choices.filter((_, n) => i !== n) })}>
-                                    Remove choice
-                                </button>
-                            )}
-                        </div>
-                    ))}
-                    {current.choices.length < 4 && (
+                        ))}
+                    </div>
+                    <div className="row wrap">
+                        {current.choices.length < 4 && (
+                            <button
+                                className="outline"
+                                onClick={() =>
+                                    update({
+                                        choices: [...current.choices, { ...current.choices[0], label: 'New choice' }],
+                                    })
+                                }
+                            >
+                                <Plus aria-hidden /> Add choice
+                            </button>
+                        )}
                         <button
-                            className="outline"
-                            onClick={() =>
-                                update({
-                                    choices: [...current.choices, { ...current.choices[0], label: 'New choice' }],
-                                })
-                            }
+                            className="editor-remove"
+                            disabled={required}
+                            onClick={() => {
+                                select(Math.max(0, chapters.length - 2));
+                                change({ chapters: chapters.slice(0, -1) });
+                            }}
                         >
-                            Add choice
+                            <Trash2 aria-hidden /> Remove last chapter
                         </button>
+                    </div>
+                    {required && (
+                        <small>A quest uses the last chapter. Change its unlock condition in Society first.</small>
                     )}
-                </>
+                </div>
+            ) : (
+                <p>
+                    Add a chapter to start writing decisions for {bp.regions[0].name}. Leave this empty for open
+                    exploration.
+                </p>
             )}
         </div>
     );
