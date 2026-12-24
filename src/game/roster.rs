@@ -31,26 +31,26 @@ pub enum RosterOrder {
     },
     Direct {
         actor: Id,
-        order: Directive,
+        order: CompanionOrder,
     },
 }
 #[derive(Deserialize, Debug)]
 #[serde(tag = "kind")]
-pub enum Directive {
+pub enum CompanionOrder {
     Move { to: usize },
     Strike,
     Defend,
     Flee,
     Treat,
 }
-impl From<Directive> for Action {
-    fn from(order: Directive) -> Self {
+impl From<CompanionOrder> for Action {
+    fn from(order: CompanionOrder) -> Self {
         match order {
-            Directive::Move { to } => Self::Move { to },
-            Directive::Strike => Self::Strike,
-            Directive::Defend => Self::Defend,
-            Directive::Flee => Self::Flee,
-            Directive::Treat => Self::Treat,
+            CompanionOrder::Move { to } => Self::Move { to },
+            CompanionOrder::Strike => Self::Strike,
+            CompanionOrder::Defend => Self::Defend,
+            CompanionOrder::Flee => Self::Flee,
+            CompanionOrder::Treat => Self::Treat,
         }
     }
 }

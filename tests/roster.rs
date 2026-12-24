@@ -99,7 +99,7 @@ fn companions_follow_and_obey_only_authorized_directives() {
     assert_eq!(w.roster_sheet(2, &bp)["heroes"].as_array().unwrap().len(), 1);
     let direct = || RosterOrder::Direct {
         actor,
-        order: Directive::Move { to: START + WIDTH + 1 },
+        order: CompanionOrder::Move { to: START + WIDTH + 1 },
     };
     assert!(w.command_roster(2, direct(), &bp, NOW).is_err());
     for step in 1..=2 {
