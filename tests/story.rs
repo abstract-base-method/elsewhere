@@ -60,6 +60,7 @@ async fn personal_scenes_and_shared_directions_use_distinct_profiles(app: Applic
     })
     .await?;
     let player = User::factory().create().await?;
+    let outsider = User::factory().create().await?;
     let profile = || json!({"mode":"Personal","endpoint":"https://provider.invalid/v1","model":"test","key":laravel::str::random(40)});
     app.post("/story").acting_as(&owner).json(profile()).await.assert_ok();
     let resident = |home| json!({"name":"Ada","faction":"Watch","routine":"Night","greeting":"Morning","home":home,"work":101,"important":false,"dialogue":true,"region":0,"sight":4});
@@ -137,6 +138,11 @@ async fn personal_scenes_and_shared_directions_use_distinct_profiles(app: Applic
         .assert_ok();
     app.post("/story/prompt")
         .acting_as(&player)
+        .json(ask("Event", 0))
+        .await
+        .assert_status(429);
+    app.post("/story/prompt")
+        .acting_as(&outsider)
         .json(ask("Event", 0))
         .await
         .assert_status(403);
