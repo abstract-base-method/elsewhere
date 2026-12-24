@@ -14,6 +14,10 @@ The in-game site lives at `/guide`. Search runs over the chapters Laravel sends 
 | Moderators | [Reviewing reports](guide/moderation.md) |
 | Administrators | [Server stewardship](guide/administration.md) |
 
+## Playing and testing the interface
+
+[Interface design and research](interface.md) explains the map controls, responsive layout, reference material and browser checks.
+
 ## Operating the server
 
 - [Setup and first invitation](setup.md) includes a two-player walkthrough.

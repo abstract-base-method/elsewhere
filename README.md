@@ -2,7 +2,9 @@
 
 A real-time tabletop exploration game for invited players. Scout a ruin alone, join a party at camp and make a decision that changes the same world for everyone. A character's journal records only what reaches that character.
 
-![A traveler approaching the citadel in the Sunken Reach](public/threshold.webp)
+![A traveler selecting a cache in Sunfall Pass](docs/images/approach.webp)
+
+See the [illustrated walkthrough and interface research](docs/interface.md).
 
 ## Run a game
 

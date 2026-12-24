@@ -1,30 +1,40 @@
 # Server stewardship
 
-Open `Admin` to review accounts, outstanding invitations and recent administrative actions. An administrator can also manage every world from the atlas.
+Open the account menu in the top right and choose `Admin`. If your only administrative permission is inviting players, choose `Invitations` instead. Server administrators can also choose `Manage` on any world in the atlas.
 
 ## Invite a new account
 
-Enter the recipient's email, choose the smallest role they need and issue an invitation. Deliver the code privately. A code is bound to that email and can be used once. Revoke it if you suspect it was exposed.
+In `Invitations`, enter the recipient’s email, choose the least powerful role they need and select `Issue invitation`. Copy the code before leaving the page or issuing another invitation. You can’t retrieve it later.
+
+Send the code privately. The recipient must use the same email within 48 hours. Each code works once. Search active invitations by email and choose `Revoke` if a code was exposed. Delegated inviters can invite players and revoke their own pending invitations.
 
 ## Change access
 
-Use a player account for ordinary play and a creator account for publishing worlds. Grant DM access inside the relevant world. Reserve server administration for people trusted to manage all accounts and games.
+In `Accounts`, search by name or account number. Administrators can also search by email. Select a name and check the account number before making any changes.
 
-For an account change, include a short reason and choose `Save and revoke sessions`. Suspend access if the account may be compromised. You cannot change your own account here.
+Use a player account for ordinary play and a creator account for building worlds. Grant DM access in the relevant world. Reserve server administration for people trusted to manage all accounts and games.
 
-## Inspect the record
+In `Role & sessions`, select a role or change `Suspend account`. Enter a reason and choose `Save and revoke sessions`. This signs the account out everywhere. Changing the role or suspending the account also revokes invitations it issued. A role change clears custom permissions and limits.
 
-The audit trail shows the latest two hundred entries. Check actor, action, subject and time. Keep sensitive content out of reasons. Reversing an intervention adds another event to the history.
+You cannot change your own account here. A delegate with suspension powers can suspend or restore ordinary players. They cannot see email addresses, change roles or set server policy.
 
 ## Set account permissions and limits
 
-Open `Permissions and limits` for another account. Choose `Inherit`, `Allow` or `Deny` for each permission. Creators can create worlds and moderators can review reports. Every role can use an approved AI connection by default. Administrators retain full access.
+Select a non-administrator account and open `Permissions & limits`. Choose `Inherit`, `Allow` or `Deny` for each permission. Inherited permissions follow the server role. Creators can create worlds and moderators can review reports. Every role can use an approved AI connection by default.
 
-Grant player suspension powers to a trusted steward. They can suspend or restore ordinary players, with no access to email addresses, role changes or server policy. A delegated inviter can issue player invitations and revoke their own pending codes. A separate permission lets a builder publish artwork across the server.
+Leave a limit empty to use the server setting. Zero stops new allocations. Existing worlds, art and presets remain intact.
 
-Enter a reason and choose `Apply policy and revoke sessions`. Changing a role later clears the account's custom policy. Leave a quota empty to use the server setting. A zero stops new allocations. Existing worlds, art and presets remain intact.
-
-- The world limit counts owned worlds. A capacity limit applies when a new world is created and includes its owner.
+- The world limit counts owned worlds. Capacity applies to new worlds and includes the owner.
 - Invitation and preset limits count outstanding invitations and active publications.
 - Artwork storage counts encoded bytes across all versions uploaded by that account.
-- The lower of the account and server AI limits applies over a rolling day. The usage table shows requests and reported tokens over the last 30 days, grouped by account, world, purpose and connection type. A world narration request counts against its owner.
+- The lower of the account and server AI limits applies over a rolling day.
+
+Check the invitation warning before saving. Unless you explicitly allow invitations, applying a policy revokes that account’s pending codes. Enter a reason and choose `Apply policy and revoke sessions`.
+
+## Review AI usage
+
+Open `AI activity` to review the last 30 days. Search by account, world, provider or purpose. The totals reflect the matching attempts and reported tokens. Shared narration counts against the world owner.
+
+## Inspect the record
+
+`Audit trail` shows the latest 200 entries. Search by account number, action or subject and expand a long entry to see the original record. Keep sensitive information out of reasons. Reversing an intervention adds another event to the history.

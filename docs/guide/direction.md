@@ -1,48 +1,63 @@
 # Directing a session
 
-Open `Manage` on the world card. Directing privileges belong to each world separately. The server checks your seat when you make a change.
+Choose `Manage` on a world card in the atlas. The available tools depend on your powers in that world. When a change needs confirmation, check its target, give a reason for the audit log and select `Confirm change`.
 
 ## Prepare a scene
 
-Take a snapshot before a risky intervention. Pause the world while you work. Select a region and a tile to place an object. Send a world notice when the change should reach every journal.
+Choose `Take snapshot` before a risky intervention. Use `Pause` to stop play while you make changes.
 
-## Help the group
+In `Live map`, select a region and a tile. Check its column, row and current terrain. Choose a replacement under `Edit terrain` and select `Place tile`. Builders without intervention powers see the original blueprint. Their changes still affect the live world.
 
-Restore a character's health or move a stranded traveler onto a passable tile outside combat. Keep undiscovered locations out of notices.
+Use `Session` to write a world notice and select `Broadcast` to send it to every journal. Keep undiscovered locations out of notices. Choose `Resume` when the world is ready.
 
-## Manage access and recovery
+## Help a traveler
 
-Owners and server admins can invite an existing account by email, change membership, designate a DM or block a seat. A DM can take a snapshot. An owner, server administrator or delegate with recovery powers can restore it.
+Open `Live map` and select the character under `Characters`. Check both the character name and the owning account.
 
-A restore rewinds the game, including character journals. Membership, account permissions and administrative history survive. Tell players before restoring so that they can refresh their view.
+- `Restore health` heals the character, clears infection and grants three supplies.
+- To move a stranded traveler, choose the destination region and a walkable tile. Use `Move to selected tile`. Relocation ends rest, following and active tasks. It cannot remove a participant from a fight.
+
+## Manage membership
+
+In `Members`, enter an existing account email and choose `Invite to world`. Filter by pending seats to review applications. Select a name, read the answers and choose `Admit player` or `Block`. If the world has character presets, owners can assign one before a player’s first entry.
+
+Only owners and server administrators can appoint a DM or undo a block. Blocking a player revokes shared control, ends party membership for their characters and excludes them from new messages. A password or invitation never overrides a block.
 
 ## Delegate a task
 
-Enter a reason near the top of the controls. On an active seat, open `Delegate powers`. Select the exact duties to assign and apply the selection. It replaces the usual seat powers. A player normally has none. A DM starts with narration, building and intervention.
+In `Members`, select an active seat. Under `Delegate powers` or `Custom powers`, check the duties you want to grant and choose `Apply selection`. Your selection replaces the seat defaults. Players normally have no directing powers. A DM starts with narration, building and intervention.
 
-- Narration lets a delegate broadcast notices and use the owner's enabled world storyteller.
+- Narration allows broadcasts and use of the owner’s enabled world storyteller.
 - Building allows terrain changes, blueprint export and local artwork uploads. Builders can see authored secrets.
-- Membership moderation lets a delegate read applications, invite accounts, admit players and block ordinary seats. Only owners and server administrators can set powers, appoint DMs or undo blocks.
+- Membership moderation allows reviewing applications, inviting accounts, admitting players and blocking ordinary seats.
 - Intervention allows live map access, pausing, snapshots, healing and relocation.
 - Recovery allows snapshots and rollback. A rollback affects everyone in the world.
-- Spectating reveals the current map and present travelers with their positions and health. Enter a reason before observing. Each refresh creates an audit entry. Private journals and inventory stay hidden.
+- Spectating reveals the current map and present travelers’ positions and health.
 
-Use `Restore seat defaults` to remove a custom selection. Changing the seat also clears custom powers. To end all directing duties, return the seat to player. A password or invitation never overrides a block.
+Use `Restore seat defaults` to remove custom powers. Changing the seat also clears custom powers. To end a DM’s directing duties, choose `Change to player`.
+
+## Observe a region
+
+Open `Observe`, enter a reason and choose `Observe map`. Select a region and choose a traveler to highlight their tile. `Refresh map` retrieves a new view and records another audit entry. Private journals and inventory stay hidden.
 
 ## Direct a resident
 
-In a populated world, use `Direct a resident` to send someone home or to work. They walk along a passable route when their routine next updates. Choose `Resume` to return control to their normal schedule. Enter a greeting to deliver on their next conversations, or leave it empty to restore the original line. Trust and faction rules still apply.
+In `Residents`, choose a name and set `Duty` to `Home` or `Work`. Enter a greeting for their next conversations or leave it empty to restore the original line. Choose `Send direction`. The resident walks a passable route when their routine next updates. Use `Resume` to return to their normal schedule. Trust and faction rules still apply.
+
+For a group instruction, check the faction box before submitting. Each member follows the direction using their own home and work tiles.
 
 ## Request a suggestion
 
-Under `Direct a resident`, ask the owner's storyteller for a duty and a greeting. It receives your prompt, the resident's name, faction, routine, duty, hunger, time of day and weather. Copy a suggestion into the direction form, edit it and select `Send direction`. To coordinate a group, check the faction box before submitting. Every matching resident follows the direction using their own home and work tiles.
+In `Residents`, open `Suggest a routine and greeting`. The owner’s storyteller receives your prompt, the resident’s name, faction, routine, duty, hunger, time of day and weather. Choose `Copy into direction`, edit the suggestion and select `Send direction`.
 
-Use `Narrate current events` to publish narration to everyone. This uses the owner's connection and includes the latest global rule broadcast or calendar entry, weather, time of day and campaign completion. Personal, party, regional and faction broadcasts stay outside that context. Keep hidden details out of your prompt.
+In `Session`, `Narrate current events` publishes narration to everyone. The owner’s connection receives the latest global rule broadcast or calendar entry, weather, time of day and campaign completion. Personal, party, regional and faction broadcasts stay outside that context. Keep hidden details out of the prompt.
 
 ## Change who is present
 
-Select a resident and choose `Remove from play` to record a loss. This immediately changes unfinished stories that require them. You can use `Restore resident` to return them to the map. To rewind the story as well, restore a snapshot taken before the loss. Wait until an ongoing encounter ends before removing or restoring a participant.
+Select a resident and choose `Remove from play` to record a loss. This immediately changes unfinished stories that require them. Use `Restore resident` to return them to the map. Wait until an ongoing encounter ends before removing or restoring a participant.
 
-## Intervene in a roster
+## Restore a snapshot
 
-Choose the named character under the account that owns it. Check the destination region and tile before moving a traveler. Relocation ends rest, following and active tasks. It cannot remove a participant from a fight. Blocking a player revokes shared control, ends party membership for their characters and excludes them from new messages. Restoring a snapshot reapplies the current seat restrictions.
+A DM can take a snapshot. Owners, server administrators and delegates with recovery powers can restore one. Warn players before a rollback so they can refresh their view.
+
+Open `Snapshots`, check the timestamp and select `Restore` beside the version you want. This rewinds the world, including character journals and unfinished stories. Current membership, seat restrictions, account permissions and administrative history survive.
