@@ -78,3 +78,37 @@ fn exhausted_turns_and_save_roundtrip() {
     copy.tick(&bp, 32_000);
     assert_eq!(copy.actors[&1].hp, 19);
 }
+#[test]
+fn only_witnesses_are_notified_and_safely_logged_out_characters_are_protected() {
+    let (mut w, mut bp) = setup();
+    bp.settings.pvp = true;
+    let before = w.audience(&bp);
+    w.act(
+        1,
+        Action::Roll {
+            count: 2,
+            faces: 6,
+            share: false,
+        },
+        &bp,
+        1000,
+    )
+    .unwrap();
+    assert!(before.changed(&w, &bp, 1).is_empty());
+    w.act(1, Action::Move { to: START + WIDTH }, &bp, 2000).unwrap();
+    w.act(1, Action::Leave, &bp, 100_000).unwrap();
+    assert!(w.present(1, 115_000, &bp));
+    assert!(!w.present(1, 131_000, &bp));
+    w.act(2, Action::Move { to: START + WIDTH }, &bp, 132_000).unwrap();
+    assert!(w.act(2, Action::Duel { target: 1 }, &bp, 133_000).is_err());
+}
+#[test]
+fn five_hundred_characters_can_share_a_region() {
+    let (mut world, bp) = setup();
+    for id in 4..=500 {
+        world.enter(id, &format!("Player {id}"), 0, &bp, 0).unwrap();
+    }
+    let before = world.audience(&bp);
+    world.act(1, Action::Move { to: START + WIDTH }, &bp, 10).unwrap();
+    assert_eq!(before.changed(&world, &bp, 1).len(), 499);
+}

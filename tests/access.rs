@@ -27,3 +27,36 @@ async fn no_public_signup(app: Application) {
     app.post("/register").json(json!({})).await.assert_not_found();
     app.get("/atlas").await.assert_redirect();
 }
+#[laravel::test]
+async fn the_audit_trail_rejects_rewrites(_app: Application) -> laravel::Result<()> {
+    access::record(None, "test", "entry").await?;
+    // A savepoint lets the test transaction continue after the expected PostgreSQL exception.
+    let result = laravel::db::transaction(async |_| {
+        laravel::db::query!("UPDATE audit SET subject='replaced'")
+            .update()
+            .await?;
+        Ok(())
+    })
+    .await;
+    assert!(result.is_err());
+    assert_eq!(
+        laravel::db::query!("SELECT subject FROM audit WHERE action='test'")
+            .scalar::<String>()
+            .await?
+            .as_deref(),
+        Some("entry")
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn players_cannot_read_administration(app: Application) -> laravel::Result<()> {
+    let player = app::models::User::factory().create().await?;
+    app.get("/admin").acting_as(&player).await.assert_status(403);
+    app.post("/admin")
+        .acting_as(&player)
+        .json(json!({"change":{"kind":"Invite","email":"admin@example.org","role":"admin"}}))
+        .await
+        .assert_status(403);
+    Ok(())
+}

@@ -64,8 +64,9 @@ pub async fn command(
                 .await?
                 == 0
         {
-            return Ok((frame(&g, &user, time)?, false));
+            return Ok((frame(&g, &user, time)?, Default::default()));
         }
+        let audience = g.world.audience(&g.blueprint);
         g.world.tick(&g.blueprint, time);
         match intent {
             Intent::Enter { character, class } => {
@@ -79,11 +80,11 @@ pub async fn command(
             Intent::Play(action) => valid(g.world.act(uid, action, &g.blueprint, time))?,
         }
         g.persist().await?;
-        Ok((frame(&g, &user, time)?, !heartbeat))
+        Ok((frame(&g, &user, time)?, audience.changed(&g.world, &g.blueprint, uid)))
     })
     .await?;
-    if changed {
-        notify(id, Some(uid)).await;
+    if !changed.is_empty() {
+        notify(id, Some(&changed)).await;
     }
     Ok(response)
 }
@@ -95,14 +96,19 @@ struct Recipient {
 }
 
 // Notifications are hints. Only a fresh, authorized read can return game content.
-pub(super) async fn notify(id: u64, except: Option<u64>) {
-    let recipients=db::query!("SELECT player,generation FROM seats JOIN users ON player=users.id WHERE game={id} AND status IN ('player','dm') AND NOT suspended").select_as::<Recipient>().await;
+pub(super) async fn notify(id: u64, only: Option<&std::collections::BTreeSet<u64>>) {
+    let recipients = db::query!(
+        "SELECT player,generation FROM seats JOIN users ON player=users.id
+         WHERE game={id} AND status IN ('player','dm') AND NOT suspended"
+    )
+    .select_as::<Recipient>()
+    .await;
     let Ok(recipients) = recipients else {
         tracing::warn!("Cannot read recipients for {id}");
         return;
     };
     for r in recipients {
-        if except == Some(r.player) {
+        if only.is_some_and(|set| !set.contains(&r.player)) {
             continue;
         }
         let channel = format!("world.{id}.{}.{}", r.player, r.generation);
