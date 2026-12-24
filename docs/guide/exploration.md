@@ -17,3 +17,15 @@ Open `Sheet` to see contacts, relics and standing. At camp, spend a supply to tr
 ## Cross to another region
 
 Stand on a camp or exit. Select `Travel` and choose a numbered pin or a region name. The compass marks your location and footprints mark previous visits. You arrive at its starting camp. Your journal travels with you.
+
+## Meet the locals
+
+A speech bubble marks a resident. Move next to it and choose `Meet resident`. The `World` tab lists local stories, nearby people and your relationship with each. Talk to hear a greeting and any fresh rumors. Give a supply once per resident per world day. Feeding someone hungry earns extra trust.
+
+Witnesses can report a victory, an opened gate, a chapter decision or an attack on another traveler. Reports travel within factions. A disguise hides your identity from witnesses for one world hour. A chapter's explicit faction consequences still apply.
+
+## Work at camp
+
+Open `World` to craft two supplies or research a language. Once you know every local language, research grants three experience points if progression is enabled. Select training under `Sheet` and journeys under `Travel`. Monitor minutes remaining or cancel under `World`.
+
+Craft, research, travel and rest cost supplies up front. Training charges on completion. Movement can interrupt work. Entering combat always interrupts it. Cancellation does not refund supplies.

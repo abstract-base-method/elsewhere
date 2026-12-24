@@ -58,6 +58,7 @@ interface GridProps {
     night?: boolean;
     at?: number;
     others?: number[];
+    residents?: { at: number; id: number; name: string }[];
     marked?: number[];
     select: (i: number) => void;
     hover?: (i: number) => void;
@@ -73,6 +74,7 @@ export function Grid({
     sight,
     at,
     others = [],
+    residents = [],
     marked = [],
     select,
     hover,
@@ -130,6 +132,11 @@ export function Grid({
                     </button>
                 );
             })}
+            {residents.map((r) => (
+                <span key={'npc' + r.id} className="token friend" style={position(r.at)} aria-label={r.name}>
+                    <MessageCircle />
+                </span>
+            ))}
             {[...new Set(others)].map((i, n) => (
                 <span key={n} className="token friend" style={position(i)}>
                     {custom('Friend') ?? (theme === 0 ? sprite(11) : <UserRound />)}

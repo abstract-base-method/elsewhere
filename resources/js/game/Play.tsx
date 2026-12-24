@@ -1,5 +1,6 @@
 import { CharacterEntry, Advancement, Roster } from './Roster';
 import type { CharacterAction, Build, RosterFrame } from './characters';
+import { Society, type Life, type Order } from './Society';
 import { Travel } from './Travel';
 import { ReportForm } from './Reports';
 import { skills, type Skill } from './Chapters';
@@ -54,6 +55,7 @@ type Actor = Omit<Character, 'id'> & {
     journal: string[];
 };
 type View = {
+    life: Life;
     chapter: null | {
         title: string;
         faction: string;
@@ -92,6 +94,7 @@ type Frame = RosterFrame & {
 type Action =
     | { kind: 'Tactic'; order: Tactic }
     | CharacterAction
+    | { kind: 'Living'; order: Order }
     | { kind: 'Resolve'; choice: number }
     | { kind: 'Train'; skill: Skill }
     | { kind: 'Move'; to: number }
@@ -101,7 +104,7 @@ type Action =
     | { kind: 'Party' | 'Follow'; leader: number | null }
     | { kind: 'Duel' | 'Assist'; target: number }
     | { kind: 'Roll'; count: number; faces: number; share: boolean }
-    | { kind: 'Speak'; channel: string | { Direct: number }; text: string };
+    | { kind: 'Speak'; channel: string | { Direct: number } | { Letter: number }; text: string };
 
 function subscribe(channel: string, refresh: () => void, onStatus: (s: string) => void) {
     const env = import.meta.env;
@@ -275,7 +278,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         window.addEventListener('keydown', press);
         return () => window.removeEventListener('keydown', press);
     });
-    const tabs = ['Journal', 'Party', 'Travel', 'Dice', 'Sheet', 'Roster', 'AI'];
+    const tabs = ['Journal', 'World', 'Party', 'Travel', 'Dice', 'Sheet', 'Roster', 'AI'];
     function speak(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         const text = (new FormData(e.currentTarget).get('say') as string).trim();
@@ -287,7 +290,15 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
             fail('Commands: /roll 2d6, /rest, /treat');
             return;
         } else
-            void act({ kind: 'Speak', text, channel: dest.startsWith('@') ? { Direct: Number(dest.slice(1)) } : dest });
+            void act({
+                kind: 'Speak',
+                text,
+                channel: dest.startsWith('!')
+                    ? { Letter: Number(dest.slice(1)) }
+                    : dest.startsWith('@')
+                      ? { Direct: Number(dest.slice(1)) }
+                      : dest,
+            });
         e.currentTarget.reset();
     }
     if (!frame) return <p>{error || 'Opening map…'}</p>;
@@ -310,6 +321,15 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         (i) => view.sight[i] && ['Guard', 'Gate', 'Ruin', 'Guide', 'Cache', 'Beacon'].includes(view.cells[i] ?? ''),
     );
     const fight = view.combat;
+    const channels = [
+        ...(view.life.allow_local ? ['Local', 'Whisper', 'Shout'] : []),
+        ...(view.life.allow_party ? ['Party'] : []),
+        ...(view.global ? ['Global'] : []),
+    ];
+    const contacts = [
+        ...view.others,
+        ...view.life.addresses.filter((person) => !view.others.some((o) => o.id === person.id)),
+    ];
     return (
         <div className="stack">
             <div className="row wrap">
@@ -321,7 +341,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                 </div>
                 <div className="bar">
                     <span>
-                        {view.weather} · Day {1 + Math.floor(view.time / 86400000)} ·{' '}
+                        {view.weather} · {view.life.season} {view.life.day} · Year {view.life.year} ·{' '}
                         {new Date(view.time % 86400000).toISOString().slice(11, 16)}
                     </span>
                     {frame.manager && (
@@ -352,13 +372,14 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         {view.paused && <b>Paused</b>}
                     </div>
                     <Grid
+                        residents={view.life.residents}
                         art={pack.active}
                         theme={view.theme}
                         cells={view.cells}
                         sight={view.sight}
                         heights={view.heights}
                         weather={view.weather}
-                        night={Math.floor(view.time / 3600000) % 24 < 6 || Math.floor(view.time / 3600000) % 24 >= 20}
+                        night={view.life.night}
                         at={actor.at}
                         others={view.others.map((o) => o.at)}
                         marked={path(view.cells, actor.at, hover)}
@@ -404,6 +425,11 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         </div>
                     ) : (
                         <div className="bar">
+                            {view.life.residents.some((r) => r.close) && (
+                                <button className="selected" onClick={() => open('World')}>
+                                    Meet resident
+                                </button>
+                            )}
                             {nearby
                                 .filter((at) => !view.chapter || view.cells[at] !== 'Beacon')
                                 .map((at) => (
@@ -422,7 +448,9 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                             )}
                             <button onClick={() => void act({ kind: 'Treat' })}>Use supply</button>
                             {view.cells[actor.at] === 'Camp' && (
-                                <button onClick={() => void act({ kind: 'Rest' })}>Rest</button>
+                                <button onClick={() => void act({ kind: 'Rest' })}>
+                                    Rest {view.life.rest_cost > 0 && ' · ' + view.life.rest_cost + ' supplies'}
+                                </button>
                             )}
                         </div>
                     )}
@@ -452,11 +480,17 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         <div className="stack">
                             <Advancement frame={frame} act={act} build={actor.build} />
                             <h3>Skills</h3>
-                            <p>Use supplies to train at camp.</p>
+                            <p>
+                                Train at camp · {view.life.training.cost} supplies · {view.life.training.minutes}m
+                            </p>
                             {skills.map((skill, i) => (
                                 <div className="row" key={skill}>
                                     {skill} +{actor.journey.skills[i]}
-                                    <button className="outline" onClick={() => void act({ kind: 'Train', skill })}>
+                                    <button
+                                        className="outline"
+                                        disabled={!view.life.training.enabled}
+                                        onClick={() => void act({ kind: 'Train', skill })}
+                                    >
                                         Train
                                     </button>
                                 </div>
@@ -508,6 +542,15 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                             />
                         </>
                     )}
+                    {tab === 'World' && actor.journal[0] && <p aria-live="polite">{actor.journal[0]}</p>}
+                    {tab === 'World' && (
+                        <Society
+                            life={view.life}
+                            camp={view.cells[actor.at] === 'Camp'}
+                            game={game}
+                            send={(order) => void act({ kind: 'Living', order })}
+                        />
+                    )}{' '}
                     {tab === 'Journal' && (
                         <>
                             <div className="log">
@@ -517,16 +560,31 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                             </div>
                             <form className="stack" onSubmit={speak}>
                                 <select aria-label="Audience" value={dest} onChange={(e) => address(e.target.value)}>
-                                    {['Local', 'Whisper', 'Shout', 'Party', ...(view.global ? ['Global'] : [])].map(
-                                        (c) => (
-                                            <option key={c}>{c}</option>
-                                        ),
-                                    )}
-                                    {view.others.map((o) => (
-                                        <option value={'@' + o.id} key={o.id}>
-                                            {o.name}
+                                    {!view.life.allow_local && (
+                                        <option disabled value="Local">
+                                            Choose a channel
                                         </option>
+                                    )}
+                                    {channels.map((c) => (
+                                        <option key={c}>{c}</option>
                                     ))}
+                                    {view.life.radio && view.life.frequency > 0 && (
+                                        <option value="Radio">Radio {view.life.frequency}</option>
+                                    )}
+                                    {view.life.telepathy && actor.party && <option>Telepathy</option>}
+                                    {view.life.ooc && <option value="OutOfCharacter">Out of character</option>}
+                                    {view.life.letters &&
+                                        contacts.map((o) => (
+                                            <option key={'letter' + o.id} value={'!' + o.id}>
+                                                Letter · {o.name}
+                                            </option>
+                                        ))}
+                                    {view.life.allow_direct &&
+                                        view.others.map((o) => (
+                                            <option value={'@' + o.id} key={o.id}>
+                                                {o.name}
+                                            </option>
+                                        ))}
                                 </select>
                                 <div className="row">
                                     <input name="say" placeholder="Speak or /roll 2d6" required maxLength={500} />
@@ -572,6 +630,13 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         </form>
                     )}
                     {tab === 'Travel' && (
+                        <p>
+                            {view.life.travel.enabled
+                                ? 'Travel · ' + view.life.travel.minutes + 'm · ' + view.life.travel.cost + ' supplies'
+                                : 'Travel is disabled'}
+                        </p>
+                    )}
+                    {tab === 'Travel' && view.life.travel.enabled && (
                         <Travel
                             regions={view.routes}
                             origin={actor.region}

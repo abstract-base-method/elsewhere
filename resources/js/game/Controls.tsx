@@ -28,6 +28,7 @@ type Admin = {
     history: { id: number; stamp: string; actor: number | null; action: string; subject: string }[];
 };
 type Management = {
+    residents: { name: string; region: number }[] | null;
     assignments: Record<number, number>;
     title: string;
     owner: boolean;
@@ -258,6 +259,31 @@ export function Controls({ game, user }: { game: number; user: Viewer }) {
             )}
             <p role="status">{status}</p>
             <div className="fields">
+                {powers.intervene && !!g.residents?.length && (
+                    <form
+                        className="panel stack"
+                        onSubmit={(e) => {
+                            const data = fields(e);
+                            void send({ ...data, kind: 'Direct', resident: Number(data.resident) });
+                        }}
+                    >
+                        <h2>Direct a resident</h2>
+                        <select aria-label="Resident" name="resident">
+                            {g.residents.map((r, i) => (
+                                <option key={i} value={i}>
+                                    {r.name} · {g.regions?.[r.region]?.name}
+                                </option>
+                            ))}
+                        </select>
+                        <select aria-label="Duty" name="duty">
+                            <option>Resume</option>
+                            <option>Home</option>
+                            <option>Work</option>
+                        </select>
+                        <input name="line" maxLength={240} placeholder="Optional greeting override" />
+                        <button className="outline">Send direction</button>
+                    </form>
+                )}
                 {powers.narrate && (
                     <form className="panel stack" onSubmit={(e) => void send({ kind: 'Tell', ...fields(e) })}>
                         <h2>World notice</h2>

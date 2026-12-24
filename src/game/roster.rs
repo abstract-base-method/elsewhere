@@ -217,7 +217,8 @@ impl World {
                     && a.hp > 0
                     && (self.fight(active).is_some()
                         || self.regions[a.region].tiles[a.at] != Tile::Camp
-                        || a.resting.is_some())
+                        || a.resting.is_some()
+                        || !a.personal.work.is_empty())
                 {
                     return Err("Switch at camp outside combat and activities.");
                 }
@@ -240,6 +241,7 @@ impl World {
                     || rules.creation == Creation::Assigned
                     || self.fight(active).is_some()
                     || a.resting.is_some()
+                    || !a.personal.work.is_empty()
                     || a.hp == 0
                     || self.regions[a.region].tiles[a.at] != Tile::Camp
                     || (companion && (!rules.companions || !rules.simultaneous))

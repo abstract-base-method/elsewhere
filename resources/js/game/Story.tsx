@@ -93,9 +93,11 @@ export function Prompt({
     purpose,
     game,
     accept,
+    draft,
 }: {
     purpose: Purpose;
     game?: number;
+    draft?: string;
     accept?: (text: string) => void;
 }) {
     const [text, set] = useState(''),
@@ -130,6 +132,7 @@ export function Prompt({
                 </p>
                 <textarea
                     name="prompt"
+                    defaultValue={draft}
                     placeholder={
                         purpose === 'Interpret' ? 'Move north, take cover or use supplies…' : 'Describe the moment…'
                     }

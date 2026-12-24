@@ -56,6 +56,7 @@ pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel
             .collect::<Vec<_>>()
     });
     Ok(Json(json!({
+        "residents":powers.intervene.then(||g.blueprint.settings.living.residents.iter().map(|r|json!({"name":r.name,"region":r.region})).collect::<Vec<_>>()),
         "assignments":owner.then_some(&g.world.roster.assignments),
         "owner":owner, "ownerId":g.owner, "question":manage.then_some(g.question.as_ref()), "powers":powers, "members":members, "saves":saves, "paused":g.world.paused,
         "link":owner.then_some(&g.link), "visibility":g.visibility, "allowlist":g.allowlist,
@@ -135,6 +136,11 @@ enum Change {
     Aid {
         player: u64,
     },
+    Direct {
+        resident: usize,
+        duty: crate::game::Directive,
+        line: Option<String>,
+    },
     Spawn {
         region: usize,
         at: usize,
@@ -182,7 +188,7 @@ impl Change {
             Change::Restore { .. } => powers.recover,
             Change::Tell { .. } => powers.narrate,
             Change::Spawn { .. } => powers.build,
-            Change::Pause | Change::Aid { .. } | Change::Relocate { .. } => powers.intervene,
+            Change::Direct { .. } | Change::Pause | Change::Aid { .. } | Change::Relocate { .. } => powers.intervene,
         };
         if authorized { Ok(()) } else { Err(laravel::abort(403)) }
     }
@@ -328,11 +334,17 @@ impl Change {
                 {
                     return Err(laravel::abort(422));
                 }
+                a.interrupt_work(&g.blueprint.settings.living, true);
                 a.region = region;
                 a.at = at;
                 g.world.observe(player, &g.blueprint);
                 g.persist().await?;
                 format!("move {player} to {region}/{at}")
+            }
+            Change::Direct { resident, duty, line } => {
+                valid(g.world.direct(resident, duty, line))?;
+                g.persist().await?;
+                format!("direct resident {resident} to {duty:?}")
             }
             Change::Spawn { region, at, tile } => {
                 valid(g.world.place(region, at, tile))?;

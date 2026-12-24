@@ -68,6 +68,7 @@ impl Blueprint {
     pub fn validate(&self) -> Outcome {
         self.roster.validate(&self.classes)?;
         let s = &self.settings;
+        s.living.validate(self)?;
         if self.chapters.len() > self.regions.len() {
             return Err("A chapter needs its own region.");
         }

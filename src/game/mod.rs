@@ -7,8 +7,10 @@ mod audience;
 mod chapters;
 mod discovery;
 pub use discovery::Generation;
+mod living;
 mod map;
 pub use chapters::*;
+pub use living::{Activity, Directive, Errand, Living, Order, Resident, Routine, Task};
 mod rules;
 mod tactics;
 mod timeline;
@@ -39,6 +41,8 @@ pub struct Actor {
     pub class: String,
     #[serde(default)]
     pub journey: Journey,
+    #[serde(default)]
+    pub personal: living::Personal,
     pub region: usize,
     pub at: usize,
     pub hp: u16,
@@ -107,24 +111,29 @@ pub struct World {
     last_tick: u64,
     pub completed: bool,
     #[serde(default)]
+    ecology: living::Ecology,
+    #[serde(default)]
     pub resolutions: BTreeMap<usize, usize>,
 }
 impl World {
     pub fn new(bp: &Blueprint, now: u64) -> Self {
         let mut regions = bp.regions.clone();
         regions[0].discover(bp.seed);
-        Self {
+        let mut world = Self {
+            ecology: Default::default(),
             regions,
             roster: Roster::default(),
             actors: BTreeMap::new(),
             fights: vec![],
             schedule: vec![],
             paused: false,
-            time: 8 * 3600000,
+            time: u64::from(bp.settings.living.start_hour) * 3600000,
             last_tick: now,
             completed: false,
             resolutions: BTreeMap::new(),
-        }
+        };
+        world.seed_population(bp);
+        world
     }
     pub fn fight(&self, id: Id) -> Option<usize> {
         self.fights.iter().position(|f| f.queue.contains(&id))
@@ -148,6 +157,7 @@ impl World {
         let Hero { name, class, origin } =
             bp.roster
                 .choose(name, class, profile, self.roster.assignments.get(&id).copied(), bp)?;
+        let language = bp.classes.iter().position(|x| *x == class).unwrap_or(0);
         let mut actor = Actor {
             stance: Stance::default(),
             name,
@@ -157,6 +167,10 @@ impl World {
                 ..Build::default()
             },
             journey: Journey::default(),
+            personal: living::Personal::native(
+                &bp.settings.living,
+                language,
+            ),
             region: 0,
             at: START,
             hp: 20,
@@ -193,10 +207,10 @@ impl World {
             {
                 continue;
             }
-            let night = !(6..20).contains(&(self.time / 3600000 % 24));
+            let night = self.night(bp);
             let t = &bp.settings.tactics;
             let penalty = usize::from(night && !t.darkvision) * usize::from(t.night_penalty)
-                + usize::from(bp.settings.weather == "Fog") * usize::from(t.fog_penalty);
+                + usize::from(self.weather(bp) == "Fog") * usize::from(t.fog_penalty);
             let radius = usize::from(bp.settings.sight).saturating_sub(penalty).max(2);
             for (i, c) in cells.iter_mut().enumerate() {
                 *c |= r.sees(b.at, i, radius)
@@ -253,7 +267,8 @@ impl World {
             "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level_with(bp), "others": others, "cells": cells,
             "tactics":bp.settings.tactics,"heights":sight.iter().enumerate().map(|(i,seen)|if *seen {map.height(i)} else {0}).collect::<Vec<_>>(),
             "sight": sight, "routes": routes, "visited": a.memory.keys().collect::<Vec<_>>(), "combat": combat, "time": self.time,
-            "weather": bp.settings.weather, "quest": bp.objective, "completed": self.completed,
+            "life": self.life_view(id,a,bp,&sight),
+            "weather": self.weather(bp), "quest": bp.objective, "completed": self.completed,
             "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,
             "global": bp.settings.allow_global, "clock": bp.settings.clock_rate
         }))
@@ -271,6 +286,7 @@ impl World {
             }
             a.follow = None;
             a.resting = None;
+            a.interrupt_work(&bp.settings.living, true);
             a.fall(bp);
         }
         self.fights.retain(|f| !f.queue.is_empty());
@@ -286,11 +302,15 @@ impl World {
             return;
         }
         let active = self.actors.values().any(|a| a.online(now));
-        self.time += if !active && matches!(s.persistence, Persistence::Session) {
+        let world_elapsed = if !active && matches!(s.persistence, Persistence::Session) {
             0
         } else {
-            elapsed * s.clock_rate as u64
+            elapsed.saturating_mul(s.clock_rate as u64)
         };
+        self.time = self.time.saturating_add(world_elapsed);
+        self.advance_society(bp);
+        self.deliver_letters();
+        self.advance_tasks(bp, world_elapsed, active);
         if !active && !matches!(s.persistence, Persistence::Continuous) {
             for a in self.actors.values_mut().filter(|a| a.infected) {
                 a.infection_tick = self.time;

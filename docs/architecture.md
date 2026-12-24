@@ -20,6 +20,12 @@ A character sees nearby terrain through a line-of-sight check. Gates, walls and 
 
 [Encounters](../src/game/actions.rs) have local turn queues and deadlines. Other parties can keep moving. Rest, recovery, training, faction standing, NPC visits and chapter outcomes belong to the persistent world. [Rules](../src/game/timeline.rs) use closed Rust enums. A scheduled effect is limited to one outstanding timer per rule and character. At equal deadlines, cures run before conditional damage.
 
+## Residents, news and camp work
+
+The game clock drives residents, work queues, delayed letters and faction reports. Updates use a five-minute interval in active areas, a thirty-minute interval in adjacent regions and six-hour intervals elsewhere. A bounded path search catches up each resident toward the current goal. The simulation stores a maximum of 32 residents and 64 recent reports. Player views project visible contacts and their own relationship history. Sight changes invalidate only affected views.
+
+Party acceleration requires a unanimous vote among active members in one camp. It settles only those members' work and leaves the global clock intact. Joining or leaving a party clears prior votes. Activity costs, interrupts, voting, rewards, access to quest branches and message delivery are enforced on the server.
+
 ## Recovery
 
 A world snapshot contains the game state and blueprint. Restoring it reloads world state, rebases encounter deadlines and increments the epoch. Open clients must reconcile before acting. A delayed shared narration response from the old epoch cannot publish into the new one.
@@ -28,8 +34,6 @@ Membership, reports, mutes, account status, AI credentials, usage, command recei
 
 ## Current limits
 
-- Contacts remember visits and react to faction standing. The engine does not simulate autonomous NPC societies, long-range rumor propagation or separate simulation rates for distant regions.
-- The engine supports the listed tile types, checks and effects. Custom code cannot run. Elevation is visual only. Narration and intent suggestions use AI. Terrain and art creation use the builder and uploaded assets.
 - Each command currently serializes writes to one world row. Journals retain sixty entries per actor. Receipts, snapshots and audit history accumulate in PostgreSQL. Monitor database size, queue throughput and lock contention. No fixed 500-player cap exists. The [capacity check](verification.md) explains the difference between engine coverage and demonstrated network capacity.
 
 ## Delivering crowded updates

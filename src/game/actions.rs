@@ -25,6 +25,7 @@ pub enum Action {
     Train { skill: Skill },
     Learn { talent: usize },
     Consume { slot: usize },
+    Living { order: Order },
 }
 #[derive(Deserialize, Debug)]
 pub enum Channel {
@@ -34,6 +35,10 @@ pub enum Channel {
     Party,
     Global,
     Direct(Id),
+    Letter(Id),
+    Radio,
+    Telepathy,
+    OutOfCharacter,
 }
 
 impl World {
@@ -74,8 +79,15 @@ impl World {
         {
             return Err("Finish the encounter first.");
         }
-        if !matches!(action, Action::Speak { .. } | Action::Roll { .. }) {
-            a.resting = None
+        if !matches!(
+            action,
+            Action::Speak { .. } | Action::Roll { .. } | Action::Living { order: Order::Vote }
+        ) {
+            a.resting = None;
+            a.withdraw_consent();
+        }
+        if matches!(action, Action::Move { .. } | Action::Follow { .. }) {
+            a.interrupt_work(&s.living, false);
         }
         let pos = a.at;
         let region = a.region;
@@ -85,7 +97,8 @@ impl World {
         match action {
             Action::Tactic { order } => self.tactic(id, order, bp, now)?,
             Action::Resolve { choice } => self.resolve(id, bp, choice)?,
-            Action::Train { skill } => self.practice(id, skill, bp)?,
+            Action::Train { skill } => self.begin(id, Task::Train(skill), bp)?,
+            Action::Living { order } => self.living_order(id, bp, order)?,
             Action::Learn { talent } => {
                 if map.tiles[pos] != Tile::Camp {
                     return Err("Learn at camp.");
@@ -130,19 +143,11 @@ impl World {
                         + if follower.stance.hidden { 150 } else { 0 };
                     follower.at = next;
                     follower.resting = None;
+                    follower.interrupt_work(&s.living, false);
                     self.observe(uid, bp)
                 }
             }
-            Action::Travel { region: next } => {
-                if next >= self.regions.len() || !matches!(map.tiles[pos], Tile::Camp | Tile::Exit) {
-                    return Err("Travel from a camp or exit.");
-                }
-                self.regions[next].discover(bp.seed.wrapping_add(next as u32));
-                a.region = next;
-                a.at = START;
-                a.follow = None;
-                a.note(format!("Arrived in {}.", self.regions[next].name));
-            }
+            Action::Travel { region: next } => self.begin(id, Task::Travel(next), bp)?,
             Action::Inspect { at } => {
                 if !map.sees(pos, at, s.sight as usize) || !self.visible(id, bp)[at] {
                     return Err("Out of sight.");
@@ -227,6 +232,13 @@ impl World {
                         return Err("Stand by a party leader.");
                     }
                 }
+                for member in self
+                    .actors
+                    .values_mut()
+                    .filter(|b| b.party.is_some() && (b.party == party || b.party == leader))
+                {
+                    member.withdraw_consent();
+                }
                 if party == Some(id) {
                     for b in self.actors.values_mut().filter(|b| b.party == Some(id)) {
                         b.stance.delegate = None;
@@ -261,37 +273,7 @@ impl World {
                     }
                 }
             }
-            Action::Speak { channel, text } => {
-                if text.trim().is_empty() || text.len() > 500 {
-                    return Err("Use 1–500 characters.");
-                }
-                a.ready = now + 700;
-                if matches!(channel, Channel::Global) && !s.allow_global {
-                    return Err("Global chat is disabled.");
-                }
-                if let Channel::Direct(target) = channel
-                    && !self.can_identify(id, target, bp, now)
-                {
-                    return Err("No visible recipient.");
-                }
-                let radius = s.hearing as usize;
-                let sight = self.visible(id, bp);
-                for (uid, b) in &mut self.actors {
-                    let near = b.region == region;
-                    if *uid == id
-                        || match channel {
-                            Channel::Global => true,
-                            Channel::Party => party.is_some() && party == b.party,
-                            Channel::Direct(target) => target == *uid && near && sight[b.at],
-                            Channel::Whisper => near && distance(b.at, pos) <= 1,
-                            Channel::Local => near && distance(b.at, pos) <= radius,
-                            Channel::Shout => near && distance(b.at, pos) <= radius * 2,
-                        }
-                    {
-                        b.note(format!("[{channel:?}] {who} · {text}"))
-                    }
-                }
-            }
+            Action::Speak { channel, text } => self.speak(id, bp, channel, text, now)?,
             Action::Treat => {
                 if a.supplies == 0 {
                     return Err("No supplies.");
@@ -305,6 +287,11 @@ impl World {
                 if map.tiles[pos] != Tile::Camp {
                     return Err("Return to camp.");
                 }
+                if !a.personal.work.is_empty() || a.supplies < u16::from(s.living.rest_cost) {
+                    return Err("Finish other work and gather supplies before resting.");
+                }
+                a.supplies -= u16::from(s.living.rest_cost);
+                a.follow = None;
                 a.resting = Some(self.time + s.rest_seconds as u64 * 1000 * s.clock_rate as u64);
                 a.note("Resting. Acting will interrupt your rest.");
             }
@@ -323,6 +310,8 @@ impl World {
                     let b = self.actors.get_mut(&target).unwrap();
                     b.hp = b.hp.saturating_sub(3);
                     b.note(format!("{who} attacked you."));
+                    b.interrupt_work(&s.living, true);
+                    self.witness(id, bp, -2, false, "attacked another traveler");
                     self.trigger(target, bp, Trigger::Wound);
                 } else {
                     if b.hp != 0 || !matches!(s.death, Death::Revive) || self.actors[&id].supplies == 0 {
@@ -392,6 +381,7 @@ impl World {
         let a = self.actors.get_mut(&id).unwrap();
         let region = a.region;
         a.stance.hidden = false;
+        a.interrupt_work(&bp.settings.living, true);
         a.note(format!("Encounter · {}", bp.enemy));
         a.follow = None;
         if let Some(f) = self.fights.iter_mut().find(|f| f.at == at && f.region == region) {
