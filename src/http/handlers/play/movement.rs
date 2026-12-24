@@ -159,7 +159,7 @@ async fn commit(id: u64, steps: &[Step]) -> laravel::Result<Batch> {
             }
             if !grant.replay && !claimed.contains(&key) {
                 if !advanced {
-                    game.world.tick(&game.blueprint, at);
+                    game.world.tick_for_command(&game.blueprint, at);
                     advanced = true;
                 }
                 let action = step.destination.map_or(Action::Heartbeat, |to| Action::Move { to });

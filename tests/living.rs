@@ -284,3 +284,108 @@ fn only_adjacent_hostile_residents_can_be_challenged() {
     bp.settings.living.errands[0].loss.as_mut().unwrap().resident = usize::MAX;
     assert!(bp.validate().is_err());
 }
+
+#[test]
+fn a_catch_up_tick_delivers_local_notices_only_where_travelers_were_when_sent() {
+    let event = |region, hour, message: &str| json!({"region":region,"hour":hour,"day":1,"repeat":"Once","benefit":"Supply","amount":1,"message":message});
+    let (mut w, mut bp) = setup(json!({"calendar":[
+        event(0,9,"Departure hall"),event(1,9,"Early arrivals"),
+        event(1,10,"At landing"),event(0,11,"After departure")
+    ]}));
+    bp.settings.persistence = Persistence::Continuous;
+    bp.settings.living.travel.minutes = 120;
+    bp.settings.living.travel.offline = true;
+    w.act(1, Action::Travel { region: 1 }, &bp, 0).unwrap();
+    let mut gradual = w.clone();
+    for t in [60_000, 120_000, 180_000] {
+        gradual.tick(&bp, t);
+    }
+    w.tick(&bp, 180_000);
+    let journal = &w.actors[&1].journal;
+    assert_eq!(journal, &gradual.actors[&1].journal);
+    assert!(journal.iter().any(|m| m == "Departure hall"));
+    assert!(journal.iter().any(|m| m == "At landing"));
+    assert!(!journal.iter().any(|m| m == "Early arrivals" || m == "After departure"));
+    assert_eq!(w.actors[&1].supplies, 5);
+}
+
+#[test]
+fn a_later_cure_cannot_erase_earlier_damage_but_wins_at_a_tie() {
+    let (mut w, mut bp) = setup(
+        json!({"calendar":[{"day":1,"hour":10,"repeat":"Once","benefit":"Cure","amount":1,"message":"Antidote"}]}),
+    );
+    bp.settings.persistence = Persistence::Continuous;
+    w.actors.get_mut(&1).unwrap().infected = true;
+    w.regions[0].tiles[99] = Tile::Guide;
+    for minutes in [30, 120, 150] {
+        bp.rules.push(
+            serde_json::from_value(json!({
+                "when":"Speak","condition":"Infected","delay_minutes":minutes,
+                "chance":100,"min_level":1,"effect":"Harm","amount":2,"text":"Fever"
+            }))
+            .unwrap(),
+        );
+    }
+    w.act(1, Action::Interact { at: 99 }, &bp, 0).unwrap();
+    let mut gradual = w.clone();
+    for t in [30_000, 60_000, 120_000, 150_000] {
+        gradual.tick(&bp, t);
+    }
+    w.tick(&bp, 150_000);
+    // An earlier two-point hit and one hour of infection precede the cure.
+    assert_eq!(w.actors[&1].hp, 17);
+    assert_eq!(w.actors[&1].journal, gradual.actors[&1].journal);
+    assert!(!w.actors[&1].infected);
+}
+
+#[test]
+fn rest_rules_resolve_at_the_actual_completion_time_and_never_duplicate_pending_timers() {
+    let (mut w, mut bp) = setup(json!({}));
+    bp.settings.persistence = Persistence::Continuous;
+    bp.settings.rest_seconds = 5;
+    bp.rules.push(
+        serde_json::from_value(json!({
+            "when":"Rest","delay_minutes":30,"chance":100,"min_level":1,
+            "effect":"Supply","amount":1,"text":"Meal"
+        }))
+        .unwrap(),
+    );
+    w.act(1, Action::Rest, &bp, 0).unwrap();
+    w.tick(&bp, 5_000);
+    w.act(1, Action::Rest, &bp, 5_000).unwrap();
+    w.tick(&bp, 50_000);
+    assert_eq!(w.actors[&1].supplies, 4);
+    w.act(1, Action::Rest, &bp, 50_000).unwrap();
+    w.tick(&bp, 90_000);
+    assert_eq!(w.actors[&1].supplies, 5);
+}
+
+#[test]
+fn lethal_rule_cancels_a_later_craft_in_the_same_tick() {
+    let (mut w, mut bp) = setup(json!({}));
+    bp.settings.death = Death::Revive;
+    w.regions[0].tiles[99] = Tile::Guide;
+    bp.rules.push(
+        serde_json::from_value(json!({
+            "when":"Speak","delay_minutes":5,"chance":100,"min_level":1,
+            "effect":"Harm","amount":20
+        }))
+        .unwrap(),
+    );
+    w.act(1, Action::Interact { at: 99 }, &bp, 0).unwrap();
+    w.act(1, order(Order::Begin { task: Task::Craft }), &bp, 3100).unwrap();
+    w.tick(&bp, 15_000);
+    assert_eq!(w.actors[&1].hp, 0);
+    assert!(!w.actors[&1].journal.iter().any(|note| note.contains("Crafted")));
+    assert!(w.actors[&1].personal.work.is_empty());
+}
+
+#[test]
+fn first_command_resolves_held_events_before_instant_travel() {
+    let (mut w, bp) = setup(json!({"calendar":[{"day":1,"hour":9,"repeat":"Once","region":0,
+        "message":"Last call","amount":1,"benefit":"Notice"}]}));
+    w.tick_for_command(&bp, 90_000);
+    w.act(1, Action::Travel { region: 1 }, &bp, 90_000).unwrap();
+    assert_eq!(w.actors[&1].region, 1);
+    assert!(w.actors[&1].journal.iter().any(|line| line == "Last call"));
+}

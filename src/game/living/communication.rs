@@ -1,4 +1,5 @@
 use super::*;
+use crate::game::timeline::{Agenda, Due};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct Letter {
@@ -105,17 +106,15 @@ impl World {
         Ok(())
     }
 
-    pub(in crate::game) fn deliver_letters(&mut self) {
-        for a in self.actors.values_mut().filter(|a| !a.personal.mail.is_empty()) {
-            let mut letters = std::mem::take(&mut a.personal.mail);
-            letters.retain(|letter| {
+    pub(in crate::game) fn queue_letters(&mut self, agenda: &mut Agenda) {
+        for (&id, a) in self.actors.iter_mut().filter(|(_, a)| !a.personal.mail.is_empty()) {
+            a.personal.mail.retain_mut(|letter| {
                 if letter.arrival > self.time {
                     return true;
                 }
-                a.note(&letter.body);
+                agenda.push(letter.arrival, Due::Letter(id, std::mem::take(&mut letter.body)));
                 false
             });
-            a.personal.mail = letters;
         }
     }
 }

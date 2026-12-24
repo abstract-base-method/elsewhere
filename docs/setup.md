@@ -27,7 +27,7 @@ Open [the local application](http://localhost:8000). The development command run
 
 ```sh
 cargo run --locked
-cargo run --locked -- queue:work
+cargo run --locked -- queue:work --sleep=0
 cargo run --locked -- reverb:start
 ```
 
