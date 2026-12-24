@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
     ArrowLeft,
     ArrowRight,
@@ -698,33 +698,12 @@ const modes: Record<Tool, string> = {
     Lock: 'Select any tile to toggle its generation lock.',
     Inspect: 'Select a tile to read its position and height.',
 };
-function moveCursor(e: KeyboardEvent<HTMLDivElement>) {
-    const keys: Record<string, number> = { ArrowUp: -width, ArrowDown: width, ArrowLeft: -1, ArrowRight: 1 };
-    if (!(e.target instanceof HTMLButtonElement) || !Object.hasOwn(keys, e.key)) return;
-    const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('.square');
-    const index = Array.from(buttons).indexOf(e.target);
-    e.preventDefault();
-    if (
-        index < 0 ||
-        (e.key === 'ArrowLeft' && index % width === 0) ||
-        (e.key === 'ArrowRight' && index % width === width - 1)
-    )
-        return;
-    buttons[index + keys[e.key]]?.focus();
-}
 function Cartography({ bp, area, select, change }: MapProps & { area: number; change: Change }) {
     const [tool, pick] = useState<Tool>('Paint');
     const [height, level] = useState(1);
     const [brush, paint] = useState<Tile>('Grove');
     const [tile, inspect] = useState(start);
     const [zoom, resize] = useState(false);
-    const viewport = useRef<HTMLDivElement>(null);
-    // A single tab stop keeps the full palette reachable from a 192-tile map.
-    useEffect(() => {
-        viewport.current?.querySelectorAll<HTMLButtonElement>('.square').forEach((button, i) => {
-            button.tabIndex = i === start ? 0 : -1;
-        });
-    }, [area]);
     const region = bp.regions[area];
     const locks = region.locked ?? [];
     const update = (patch: Partial<Region>) =>
@@ -795,21 +774,11 @@ function Cartography({ bp, area, select, change }: MapProps & { area: number; ch
                             {zoom ? 'Fit map' : 'Zoom in'}
                         </button>
                     </div>
-                    <div
-                        ref={viewport}
-                        className="builder-viewport"
-                        data-zoom={zoom}
-                        onKeyDown={moveCursor}
-                        onFocus={(e) => {
-                            if (!(e.target instanceof HTMLButtonElement)) return;
-                            const active = e.currentTarget.querySelector<HTMLButtonElement>('.square[tabindex="0"]');
-                            if (active) active.tabIndex = -1;
-                            e.target.tabIndex = 0;
-                            const index = Array.from(e.currentTarget.querySelectorAll('.square')).indexOf(e.target);
-                            if (index >= 0) inspect(index);
-                        }}
-                    >
+                    <div className="builder-viewport" data-zoom={zoom}>
                         <Grid
+                            key={area}
+                            startAt={start}
+                            look={inspect}
                             theme={bp.theme}
                             cells={region.tiles}
                             heights={region.elevation}
