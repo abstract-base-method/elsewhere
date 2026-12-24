@@ -1,3 +1,5 @@
+use crate::http::handlers::games;
+use crate::http::handlers::{controls, play};
 use crate::http::handlers::{session, welcome};
 use laravel::{http::middleware::Throttle, prelude::*};
 pub fn routes(route: &mut Router) {
@@ -10,5 +12,22 @@ pub fn routes(route: &mut Router) {
         .middleware(Throttle::per_minute(10));
     route.post("/logout", session::destroy);
     route.get("/atlas", session::home);
+    route.get("/games", games::index);
+    route.post("/games", games::store).middleware(Throttle::per_minute(20));
+    route
+        .post("/games/{id}/join", games::join)
+        .middleware(Throttle::per_minute(20));
+    route.get("/games/{id}", play::show);
+    route
+        .post("/games/{id}/command", play::command)
+        .middleware(Throttle::per_second(14));
+    route.get("/games/{id}/controls", controls::show);
+    route
+        .post("/games/{id}/controls", controls::update)
+        .middleware(Throttle::per_minute(60));
+    route.get("/admin", controls::index);
+    route
+        .post("/admin", controls::admin)
+        .middleware(Throttle::per_minute(40));
     route.fallback(async || laravel::abort(404));
 }
