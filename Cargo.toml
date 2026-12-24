@@ -10,7 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 laravel-rust = { version = "0.5", features = ["ai", "database-postgres", "redis", "reverb", "sqs"] }
 mimalloc = "0.1"
 png = "0.18"
