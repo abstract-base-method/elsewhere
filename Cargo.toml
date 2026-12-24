@@ -14,7 +14,7 @@ base64 = "0.22"
 laravel-rust = { version = "0.5", features = ["ai", "database-postgres", "redis", "reverb", "sqs"] }
 mimalloc = "0.1"
 png = "0.18"
-rand = "0.9"
+rand = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
