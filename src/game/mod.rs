@@ -1,0 +1,291 @@
+mod actions;
+mod map;
+mod rules;
+pub use actions::{Action, Channel};
+pub use map::*;
+use rand::Rng;
+pub use rules::*;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, VecDeque};
+
+pub type Id = u64;
+#[derive(Clone, Serialize, Deserialize, Debug)]
+pub struct Actor {
+    pub name: String,
+    pub class: String,
+    pub region: usize,
+    pub at: usize,
+    pub hp: u16,
+    pub supplies: u16,
+    pub xp: u16,
+    pub reputation: i16,
+    pub infected: bool,
+    pub party: Option<Id>,
+    pub follow: Option<Id>,
+    pub memory: BTreeMap<usize, Vec<Option<Tile>>>,
+    pub journal: VecDeque<String>,
+    pub ready: u64,
+    pub last_seen: u64,
+    pub resting: Option<u64>,
+    pub infection_tick: u64,
+}
+impl Actor {
+    fn note(&mut self, text: impl Into<String>) {
+        self.journal.push_front(text.into());
+        self.journal.truncate(60);
+    }
+    fn level(&self) -> u16 {
+        1 + (self.xp / 10).min(9)
+    }
+    fn heal(&mut self, amount: u16) {
+        self.hp = (self.hp + amount).min(20)
+    }
+    fn earn(&mut self, amount: u16, settings: &Settings) {
+        if settings.progression {
+            self.xp = self.xp.saturating_add(amount)
+        }
+    }
+    pub fn online(&self, now: u64) -> bool {
+        self.last_seen + 35000 > now
+    }
+}
+#[derive(Clone, Serialize, Deserialize)]
+struct Fight {
+    region: usize,
+    at: usize,
+    enemy_hp: u16,
+    queue: VecDeque<Id>,
+    deadline: u64,
+}
+#[derive(Clone, Serialize, Deserialize, laravel::db::Json)]
+pub struct World {
+    pub regions: Vec<Region>,
+    pub actors: BTreeMap<Id, Actor>,
+    fights: Vec<Fight>,
+    pub paused: bool,
+    pub time: u64,
+    last_tick: u64,
+    pub completed: bool,
+}
+impl World {
+    pub fn new(bp: &Blueprint, now: u64) -> Self {
+        Self {
+            regions: bp.regions.clone(),
+            actors: BTreeMap::new(),
+            fights: vec![],
+            paused: false,
+            time: 8 * 3600000,
+            last_tick: now,
+            completed: false,
+        }
+    }
+    pub fn fight(&self, id: Id) -> Option<usize> {
+        self.fights.iter().position(|f| f.queue.contains(&id))
+    }
+    pub fn enter(&mut self, id: Id, name: &str, class: usize, bp: &Blueprint, now: u64) -> Outcome {
+        if self.actors.contains_key(&id) {
+            return Ok(());
+        }
+        let class = bp
+            .classes
+            .get(if bp.settings.customize { class } else { 0 })
+            .ok_or("Choose a class.")?;
+        if name.trim().is_empty() || name.len() > 48 {
+            return Err("Choose a shorter character name.");
+        }
+        let mut actor = Actor {
+            name: name.trim().into(),
+            class: class.clone(),
+            region: 0,
+            at: START,
+            hp: 20,
+            supplies: 3,
+            xp: 0,
+            reputation: 0,
+            infected: false,
+            party: None,
+            follow: None,
+            memory: BTreeMap::new(),
+            journal: VecDeque::new(),
+            ready: 0,
+            last_seen: now,
+            resting: None,
+            infection_tick: self.time,
+        };
+        actor.note(&bp.intro);
+        self.actors.insert(id, actor);
+        self.observe(id, bp);
+        Ok(())
+    }
+    fn visible(&self, id: Id, bp: &Blueprint) -> Vec<bool> {
+        let a = &self.actors[&id];
+        let r = &self.regions[a.region];
+        let mut cells = vec![false; SIZE];
+        for (other, b) in &self.actors {
+            if a.region != b.region
+                || (*other != id && (!bp.settings.shared_sight || a.party.is_none() || a.party != b.party))
+            {
+                continue;
+            }
+            let night = !(6..20).contains(&(self.time / 3600000 % 24));
+            let penalty = usize::from(night) + usize::from(bp.settings.weather == "Fog") * 2;
+            let radius = usize::from(bp.settings.sight).saturating_sub(penalty).max(2);
+            for (i, c) in cells.iter_mut().enumerate() {
+                *c |= r.sees(b.at, i, radius)
+            }
+        }
+        cells
+    }
+    pub fn observe(&mut self, id: Id, bp: &Blueprint) {
+        let sight = self.visible(id, bp);
+        let a = self.actors.get_mut(&id).unwrap();
+        let memory = a.memory.entry(a.region).or_insert_with(|| vec![None; SIZE]);
+        for (i, seen) in sight.into_iter().enumerate() {
+            if seen {
+                memory[i] = Some(self.regions[a.region].tiles[i]);
+            }
+        }
+    }
+    pub fn view(&self, id: Id, bp: &Blueprint, now: u64) -> Outcome<Value> {
+        let a = self.actors.get(&id).ok_or("Create a character first.")?;
+        let sight = self.visible(id, bp);
+        let map = &self.regions[a.region];
+        let cells: Vec<_> = sight
+            .iter()
+            .enumerate()
+            .map(|(i, seen)| {
+                if *seen {
+                    Some(map.tiles[i])
+                } else {
+                    a.memory.get(&a.region).and_then(|m| m[i])
+                }
+            })
+            .collect();
+        let others: Vec<_> = self
+            .actors
+            .iter()
+            .filter(|(uid, b)| {
+                **uid != id
+                    && a.region == b.region
+                    && sight[b.at]
+                    && (b.online(now)
+                        || self.fight(**uid).is_some()
+                        || (map.tiles[b.at] != Tile::Camp
+                            && now < b.last_seen + 35000 + bp.settings.safe_seconds as u64 * 1000))
+            })
+            .map(|(uid, b)| json!({"id":uid,"at":b.at,"name":b.name,"party":b.party,"hp":b.hp}))
+            .collect();
+        let combat = self.fight(id).map(|n| {
+            let f = &self.fights[n];
+            json!({
+                "at": f.at, "hp": f.enemy_hp, "turn": f.queue.front() == Some(&id),
+                "remaining": f.deadline.saturating_sub(now), "enemy": bp.enemy
+            })
+        });
+        let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
+        Ok(json!({
+            "actor": a, "level": a.level(), "others": others, "cells": cells,
+            "sight": sight, "routes": routes, "combat": combat, "time": self.time,
+            "weather": bp.settings.weather, "quest": bp.objective, "completed": self.completed,
+            "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,
+            "global": bp.settings.allow_global, "clock": bp.settings.clock_rate
+        }))
+    }
+
+    pub fn tell(&mut self, text: &str) {
+        for a in self.actors.values_mut() {
+            a.note(text)
+        }
+    }
+    fn trigger(&mut self, id: Id, bp: &Blueprint, when: Trigger) {
+        for r in bp.rules.iter().filter(|rule| rule.when == when) {
+            let a = self.actors.get_mut(&id).unwrap();
+            if a.level() < r.min_level.into() || !rand::rng().random_bool(f64::from(r.chance) / 100.) {
+                continue;
+            }
+            let n = u16::from(r.amount);
+            if !r.text.is_empty() && !matches!(r.then, Effect::Broadcast) {
+                a.note(&r.text)
+            }
+            match r.then {
+                Effect::Heal => a.heal(n),
+                Effect::Harm => a.hp = a.hp.saturating_sub(n),
+                Effect::Supply => a.supplies = a.supplies.saturating_add(n),
+                Effect::Experience => a.earn(n, &bp.settings),
+                Effect::Infect => {
+                    a.infected = true;
+                    a.infection_tick = self.time;
+                }
+                Effect::Cure => a.infected = false,
+                Effect::Renown => a.reputation = a.reputation.saturating_add(i16::from(r.amount)),
+                Effect::Broadcast => self.tell(&r.text),
+            }
+        }
+    }
+    fn knockouts(&mut self, bp: &Blueprint) {
+        for (id, a) in self.actors.iter_mut().filter(|(_, a)| a.hp == 0) {
+            for f in &mut self.fights {
+                f.queue.retain(|uid| uid != id)
+            }
+            a.follow = None;
+            a.resting = None;
+            if matches!(bp.settings.death, Death::Respawn) {
+                a.hp = 20;
+                a.at = START;
+                a.infected = false;
+                a.supplies /= 2;
+                a.note("You woke at camp with half your supplies.");
+            }
+        }
+        self.fights.retain(|f| !f.queue.is_empty());
+    }
+    pub fn tick(&mut self, bp: &Blueprint, now: u64) {
+        let s = &bp.settings;
+        let elapsed = now.saturating_sub(self.last_tick);
+        self.last_tick = now;
+        if self.paused {
+            return;
+        }
+        let active = self.actors.values().any(|a| a.online(now));
+        self.time += if !active && matches!(s.persistence, Persistence::Session) {
+            0
+        } else {
+            elapsed * s.clock_rate as u64
+        };
+        let mut rested = vec![];
+        for (uid, a) in &mut self.actors {
+            if a.hp == 0 {
+                continue;
+            }
+            if a.resting.is_some_and(|end| end <= self.time) {
+                a.resting = None;
+                a.hp = 20;
+                a.note("Rest complete. Health restored.");
+                rested.push(*uid);
+            }
+            if a.infected && (active || matches!(s.persistence, Persistence::Continuous)) {
+                let hours = self.time.saturating_sub(a.infection_tick) / 3600000;
+                if hours > 0 {
+                    a.hp = a.hp.saturating_sub(hours.min(20) as u16);
+                    a.infection_tick += hours * 3600000;
+                    a.note("Infection has weakened you.");
+                }
+            }
+        }
+        for id in rested {
+            self.trigger(id, bp, Trigger::Rest)
+        }
+        for f in &mut self.fights {
+            if f.deadline <= now {
+                let uid = f.queue[0];
+                let a = self.actors.get_mut(&uid).unwrap();
+                a.hp = a.hp.saturating_sub(1);
+                a.note("Time expired. You braced for the attack.");
+                f.queue.rotate_left(1);
+                f.deadline = now + s.turn_seconds as u64 * 1000;
+            }
+        }
+        self.knockouts(bp);
+    }
+}
