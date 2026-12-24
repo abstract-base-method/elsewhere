@@ -4,9 +4,11 @@ mod chapters;
 mod map;
 pub use chapters::*;
 mod rules;
+mod timeline;
 pub use actions::{Action, Channel};
 pub use map::*;
-use rand::Rng;
+pub use timeline::{Condition, Recipients};
+
 pub use rules::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -71,6 +73,8 @@ pub struct World {
     pub regions: Vec<Region>,
     pub actors: BTreeMap<Id, Actor>,
     fights: Vec<Fight>,
+    #[serde(default)]
+    schedule: Vec<timeline::Scheduled>,
     pub paused: bool,
     pub time: u64,
     last_tick: u64,
@@ -84,6 +88,7 @@ impl World {
             regions: bp.regions.clone(),
             actors: BTreeMap::new(),
             fights: vec![],
+            schedule: vec![],
             paused: false,
             time: 8 * 3600000,
             last_tick: now,
@@ -207,31 +212,6 @@ impl World {
             a.note(text)
         }
     }
-    fn trigger(&mut self, id: Id, bp: &Blueprint, when: Trigger) {
-        for r in bp.rules.iter().filter(|rule| rule.when == when) {
-            let a = self.actors.get_mut(&id).unwrap();
-            if a.level() < r.min_level.into() || !rand::rng().random_bool(f64::from(r.chance) / 100.) {
-                continue;
-            }
-            let n = u16::from(r.amount);
-            if !r.text.is_empty() && !matches!(r.effect, Effect::Broadcast) {
-                a.note(&r.text)
-            }
-            match r.effect {
-                Effect::Heal => a.heal(n),
-                Effect::Harm => a.hp = a.hp.saturating_sub(n),
-                Effect::Supply => a.supplies = a.supplies.saturating_add(n),
-                Effect::Experience => a.earn(n, &bp.settings),
-                Effect::Infect => {
-                    a.infected = true;
-                    a.infection_tick = self.time;
-                }
-                Effect::Cure => a.infected = false,
-                Effect::Renown => a.reputation = a.reputation.saturating_add(i16::from(r.amount)),
-                Effect::Broadcast => self.tell(&r.text),
-            }
-        }
-    }
     fn knockouts(&mut self, bp: &Blueprint) {
         for (id, a) in self.actors.iter_mut().filter(|(_, a)| a.hp == 0) {
             for f in &mut self.fights {
@@ -274,6 +254,7 @@ impl World {
             }
             return;
         }
+        self.run_schedule(bp);
         let mut rested = vec![];
         for (uid, a) in &mut self.actors {
             if a.hp == 0 {

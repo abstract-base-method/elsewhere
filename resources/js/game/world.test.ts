@@ -4,6 +4,9 @@ import { preset, path, neighbors, themes, size, start } from './world';
 it('builds five repeatable and editable worlds', () => {
     themes.forEach((_, i) => {
         const first = preset(i, 27);
+        expect(first.chapters).toHaveLength(first.regions.length);
+        expect(new Set(first.chapters?.map((c) => c.objective)).size).toBe(first.regions.length);
+        expect(first.regions.every((r) => r.tiles.includes('Beacon'))).toBe(true);
         expect(first).toEqual(preset(i, 27));
         expect(first.regions[0].tiles).toHaveLength(size);
         expect(first.regions[0].tiles[start]).toBe('Camp');

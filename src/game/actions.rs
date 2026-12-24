@@ -159,6 +159,9 @@ impl World {
                     }
                     Tile::Guard => return self.engage(id, at, now, bp),
                     Tile::Beacon => {
+                        if !bp.chapters.is_empty() && region >= bp.chapters.len() {
+                            return Err("This beacon has no active chapter.");
+                        }
                         if bp.chapters.get(region).is_some() {
                             return Err("Choose an outcome in the journal.");
                         }

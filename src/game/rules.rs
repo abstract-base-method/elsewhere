@@ -48,6 +48,12 @@ pub enum Effect {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Rule {
     pub when: Trigger,
+    #[serde(default)]
+    pub condition: super::Condition,
+    #[serde(default)]
+    pub delay_minutes: u16,
+    #[serde(default)]
+    pub recipients: super::Recipients,
     pub chance: u8,
     pub min_level: u8,
     #[serde(alias = "then")]

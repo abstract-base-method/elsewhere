@@ -1,4 +1,4 @@
-import { chapter, type Chapter } from './Chapters';
+import { campaign, type Chapter } from './Chapters';
 export const width = 16,
     size = 192,
     start = 98;
@@ -20,7 +20,12 @@ export type Tile = (typeof tiles)[number];
 export type Region = { name: string; tiles: Tile[] };
 export const triggers = ['Discover', 'Open', 'Defeat', 'Speak', 'Rest', 'Wound', 'Finish'] as const;
 export const effects = ['Heal', 'Harm', 'Supply', 'Experience', 'Infect', 'Cure', 'Renown', 'Broadcast'] as const;
+export const conditions = ['Always', 'Healthy', 'Wounded', 'Infected', 'AtCamp'] as const;
+export const recipients = ['Personal', 'Party', 'Region', 'Faction', 'World'] as const;
 export type Rule = {
+    delay_minutes?: number;
+    condition?: (typeof conditions)[number];
+    recipients?: (typeof recipients)[number];
     when: (typeof triggers)[number];
     chance: number;
     min_level: number;
@@ -194,13 +199,23 @@ export function preset(theme: number, seed: number, blank = false): Blueprint {
         settings: { ...settings, ...(blank ? {} : options) },
         ...story,
         ...(blank ? { intro: '', guide: '', enemy: 'Guardian', objective: '', classes: ['Explorer'] } : {}),
-        chapters: blank ? [] : [chapter(theme, story.objective, story.guide)],
+        chapters: blank ? [] : campaign(theme, story.objective, story.guide),
         rules: blank
             ? []
             : [
                   reward,
+                  ...(theme === 4
+                      ? [
+                            {
+                                ...rule('Wound', 'Harm', 'The fever is rising.'),
+                                delay_minutes: 30,
+                                condition: 'Infected' as const,
+                                amount: 3,
+                            },
+                        ]
+                      : []),
                   rule(),
-                  rule('Finish', 'Broadcast', titles[theme] + ' · The beacon flares. Your quest is complete.'),
+                  rule('Finish', 'Broadcast', titles[theme] + ' · A beacon flares. The region’s fate is sealed.'),
               ],
     };
 }

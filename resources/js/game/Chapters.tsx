@@ -200,3 +200,143 @@ export function Chapters({ bp, change }: { bp: Blueprint; change: (v: Partial<Bl
         </div>
     );
 }
+type SideStory = readonly [
+    contact: string,
+    relic: string,
+    objective: string,
+    clue: string,
+    help: string,
+    oppose: string,
+    benefit: string,
+    cost: string,
+];
+const journeys: readonly (readonly [SideStory, SideStory])[] = [
+    [
+        [
+            'Ferryman Ryn',
+            'Ivory seal',
+            'Choose who passes the citadel gates.',
+            'The old seal can overrule the warden.',
+            'Admit the pilgrims',
+            'Shelter deserters',
+            'The bell rings once for every returning family.',
+            'The deserters offer you a map. The Watch turns its back.',
+        ],
+        [
+            'The ash keeper',
+            'Acorn of glass',
+            'Decide the fate of the last grove.',
+            'Firelight keeps the shades away.',
+            'Plant the glass acorn',
+            'Cut a firebreak',
+            'By dawn the dead branches bear fruit.',
+            'The valley survives. Its oldest trees are gone.',
+        ],
+    ],
+    [
+        [
+            'Navigator Sol',
+            'Flight recorder',
+            'Stabilize the spinning ring.',
+            'A second rotation cancels the drift.',
+            'Reverse the thrusters',
+            'Jettison the ring',
+            'A wrench settles gently to the deck.',
+            'The station steadies as the ring goes dark.',
+        ],
+        [
+            'Tess in pod four',
+            'Crew manifest',
+            'Choose a launch sequence.',
+            'A tether keeps the pods together.',
+            'Launch in tandem',
+            'Release the lead pod',
+            'Every crew member answers the roll call.',
+            'One pod escapes. The others drift into darkness.',
+        ],
+    ],
+    [
+        [
+            'Nix',
+            'Capacitor',
+            'Divert the stolen power.',
+            'Follow the red cable to the clinic.',
+            'Power the clinic',
+            'Blind the cameras',
+            'The heart monitors light up again.',
+            'A whole district slips off the grid.',
+        ],
+        [
+            'The conductor',
+            'Transit pass',
+            'Get the courier across the border.',
+            'Only the freight line skips inspection.',
+            'Reroute a train',
+            'Stage a blackout',
+            'The courier disappears into the freight yard.',
+            'The courier escapes, but the city blames the Circuit.',
+        ],
+    ],
+    [
+        [
+            'The bell ringer',
+            'Silent bell',
+            'Name the presence under the chapel.',
+            'Read the names on the backs of the pews.',
+            'Read the register',
+            'Ring the bell',
+            'The guests remember their names.',
+            'Every door slams at once.',
+        ],
+        [
+            'The last guest',
+            'Room thirteen',
+            'Decide what to do with the final room.',
+            'An empty bed means another visitor.',
+            'Close the door',
+            'Offer a key',
+            'The footsteps fade into the wallpaper.',
+            'A new signature appears in the guest book.',
+        ],
+    ],
+    [
+        [
+            'Scout Tam',
+            'Fuel voucher',
+            'Choose a refuge for the stranded.',
+            'The water tower is still supplied.',
+            'Open the tower',
+            'Mark a detour',
+            'The stranded share a clean water supply.',
+            'The convoy moves on with fewer mouths to feed.',
+        ],
+        [
+            'Driver Jo',
+            'Spare radio',
+            'Answer the final distress call.',
+            'Someone is transmitting from the tunnel.',
+            'Send a rescue truck',
+            'Keep driving',
+            'Three more voices join the convoy channel.',
+            'The fuel lasts until morning. The radio goes quiet.',
+        ],
+    ],
+];
+
+export function campaign(theme: number, objective: string, clue: string): Chapter[] {
+    const main = chapter(theme, objective, clue);
+    return [
+        main,
+        ...journeys[theme].map(([contact, relic, goal, hint, first, second, benefit, cost]): Chapter => ({
+            contact,
+            relic,
+            objective: goal,
+            clue: hint,
+            faction: main.faction,
+            choices: [
+                { label: first, method: 'Finesse', cost: 1, faction_change: 2, outcome: benefit },
+                { label: second, method: 'Force', cost: 0, faction_change: -1, outcome: cost },
+            ],
+        })),
+    ];
+}
