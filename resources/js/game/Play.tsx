@@ -522,6 +522,15 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                     {tab === 'AI' && (
                         <>
                             <Prompt purpose="Personal" game={game} />
+                            {view.sight[selection] && (
+                                <Prompt
+                                    key={actor.region + '-' + selection}
+                                    purpose="Discovery"
+                                    game={game}
+                                    subject={selection}
+                                    draft={'Describe this ' + view.cells[selection] + ' as I approach.'}
+                                />
+                            )}
                             <Prompt
                                 purpose="Interpret"
                                 game={game}

@@ -56,7 +56,7 @@ pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel
             .collect::<Vec<_>>()
     });
     Ok(Json(json!({
-        "residents":powers.intervene.then(||g.blueprint.settings.living.residents.iter().map(|r|json!({"name":r.name,"region":r.region})).collect::<Vec<_>>()),
+        "residents":powers.intervene.then(||g.blueprint.settings.living.residents.iter().map(|r|json!({"name":r.name,"region":r.region,"faction":r.faction})).collect::<Vec<_>>()),
         "assignments":owner.then_some(&g.world.roster.assignments),
         "owner":owner, "ownerId":g.owner, "question":manage.then_some(g.question.as_ref()), "powers":powers, "members":members, "saves":saves, "paused":g.world.paused,
         "link":owner.then_some(&g.link), "visibility":g.visibility, "allowlist":g.allowlist,
@@ -139,6 +139,8 @@ enum Change {
     Direct {
         resident: usize,
         duty: crate::game::Directive,
+        #[serde(default)]
+        faction: bool,
         line: Option<String>,
     },
     Spawn {
@@ -341,10 +343,21 @@ impl Change {
                 g.persist().await?;
                 format!("move {player} to {region}/{at}")
             }
-            Change::Direct { resident, duty, line } => {
-                valid(g.world.direct(resident, duty, line))?;
+            Change::Direct {
+                resident,
+                duty,
+                line,
+                faction,
+            } => {
+                let residents = &g.blueprint.settings.living.residents;
+                let chosen = residents.get(resident).ok_or_else(|| laravel::abort(422))?;
+                for (i, person) in residents.iter().enumerate() {
+                    if i == resident || (faction && person.faction == chosen.faction) {
+                        valid(g.world.direct(i, duty, line.clone()))?;
+                    }
+                }
                 g.persist().await?;
-                format!("direct resident {resident} to {duty:?}")
+                format!("direct resident {resident} to {duty:?} · faction {faction}")
             }
             Change::Spawn { region, at, tile } => {
                 valid(g.world.place(region, at, tile))?;

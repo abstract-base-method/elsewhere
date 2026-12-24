@@ -112,7 +112,7 @@ export function LivingEditor({ bp, change }: { bp: Blueprint; change: (value: Li
                 {l.residents.map((r, i) => {
                     const edit = (patch: Partial<Resident>) =>
                         update({ residents: l.residents.map((x, n) => (n === i ? { ...x, ...patch } : x)) });
-                    const row = controls(r, edit);
+                    const row = controls({ ...r, dialogue: r.dialogue ?? false }, edit);
                     return (
                         <div className="panel fields" key={i}>
                             {row('name', 'Name')}
@@ -134,6 +134,7 @@ export function LivingEditor({ bp, change }: { bp: Blueprint; change: (value: Li
                             </label>
                             {row('sight', 'Witness range', [0, 24])}
                             {row('important', 'Keep fully active')}
+                            {row('dialogue', 'Allow personal AI dialogue')}
                             <button onClick={() => update({ residents: l.residents.filter((_, n) => n !== i) })}>
                                 Remove resident
                             </button>

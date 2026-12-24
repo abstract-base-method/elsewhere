@@ -82,8 +82,13 @@ export function Connection() {
         </div>
     );
 }
-type Purpose = 'Interpret' | 'Builder' | 'World' | 'Personal';
+export type Duty = 'Home' | 'Work' | 'Resume';
+type Purpose = 'Dialogue' | 'Enrich' | 'Event' | 'Discovery' | 'Interpret' | 'Builder' | 'World' | 'Personal';
 const labels = {
+    Dialogue: 'Speak in character',
+    Enrich: 'Suggest a routine and greeting',
+    Event: 'Narrate current events',
+    Discovery: 'Describe selected tile',
     Interpret: 'Describe an action',
     Builder: 'Draft a journal opening',
     World: 'Narrate to everyone',
@@ -94,13 +99,18 @@ export function Prompt({
     game,
     accept,
     draft,
+    subject,
+    suggest,
 }: {
     purpose: Purpose;
     game?: number;
     draft?: string;
+    subject?: number;
+    suggest?: (duty: Duty, line: string) => void;
     accept?: (text: string) => void;
 }) {
     const [text, set] = useState(''),
+        [duty, setDuty] = useState<Duty>(),
         [pending, wait] = useState(false),
         [error, fail] = useState('');
     async function ask(e: FormEvent<HTMLFormElement>) {
@@ -109,11 +119,13 @@ export function Prompt({
         fail('');
         set('');
         try {
-            const reply = await request<{ text: string }>('/story/prompt', {
+            const reply = await request<{ text: string; duty?: Duty }>('/story/prompt', {
                 prompt: new FormData(e.currentTarget).get('prompt'),
                 game,
                 purpose,
+                subject,
             });
+            setDuty(reply.duty);
             set(reply.text);
         } catch (err) {
             fail(String(err));
@@ -126,9 +138,15 @@ export function Prompt({
             <summary>{labels[purpose]} · AI</summary>
             <form className="stack" onSubmit={ask}>
                 <p>
-                    {purpose === 'World'
+                    {purpose === 'World' || purpose === 'Event'
                         ? 'Uses the owner’s connection and publishes the result to all players.'
-                        : 'Uses your personal connection.'}
+                        : purpose === 'Enrich'
+                          ? 'Uses the owner’s connection to draft a suggestion from the chosen resident, duty, routine and weather. Review it before applying.'
+                          : purpose === 'Dialogue'
+                            ? 'Your connection receives your message, resident name, faction, hunger and relationship. The response is private and changes no game state.'
+                            : purpose === 'Discovery'
+                              ? 'Your connection receives the selected terrain, region, weather and time of day.'
+                              : 'Uses your personal connection.'}
                 </p>
                 <textarea
                     name="prompt"
@@ -145,7 +163,22 @@ export function Prompt({
                 {error && <p role="alert">{error}</p>}
                 {text && (
                     <>
-                        <p>{text}</p>
+                        <p>
+                            {duty && <strong>{duty} · </strong>}
+                            {text}
+                        </p>
+                        {suggest && duty && (
+                            <button
+                                type="button"
+                                className="primary"
+                                onClick={() => {
+                                    suggest(duty, text);
+                                    set('');
+                                }}
+                            >
+                                Copy into direction
+                            </button>
+                        )}
                         {accept && (
                             <button
                                 type="button"

@@ -1,3 +1,4 @@
+import { TerrainTools } from './Drafts';
 import { CharacterEditor } from './CharacterEditor';
 import { LivingEditor } from './LivingEditor';
 import { DiceFields } from './Dice';
@@ -299,19 +300,13 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                                 onChange={(e) => change({ seed: Number(e.target.value) >>> 0 })}
                             />
                         </label>
-                        <div className="row">
-                            <button
-                                className="outline"
-                                onClick={() => {
-                                    const map = generate(bp.seed + area, region.name);
-                                    for (const i of locks) map.tiles[i] = region.tiles[i];
-                                    updateRegion(map);
-                                }}
-                            >
-                                Regenerate
-                            </button>
-                            <button onClick={() => updateRegion({ locked: [] })}>Unlock all</button>
-                        </div>
+                        <TerrainTools
+                            key={area}
+                            theme={bp.theme}
+                            region={region}
+                            seed={bp.seed + area}
+                            update={updateRegion}
+                        />
                     </div>
                 </div>
             )}

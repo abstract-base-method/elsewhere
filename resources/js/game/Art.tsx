@@ -1,3 +1,4 @@
+import { SpriteDraft } from './Drafts';
 import { useEffect, useState } from 'react';
 import { request } from '../connection';
 import { tiles } from './world';
@@ -95,6 +96,13 @@ export function ArtLibrary({ id, admin }: { id: number; admin: boolean }) {
                         />
                     </label>
                 </div>
+                <SpriteDraft
+                    key={slot}
+                    game={id}
+                    slot={slot}
+                    shared={shared}
+                    save={(pixels) => save([{ slot, tag: tag || slot, pixels }])}
+                />
                 <p role="status">{status}</p>
                 <div className="bar">
                     {pack.versions

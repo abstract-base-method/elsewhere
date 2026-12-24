@@ -1,5 +1,10 @@
-use super::{games::Game, play::notify};
+mod drafts;
+use super::{
+    games::{Game, valid},
+    play::notify,
+};
 use crate::{access, config::services::Story, models::User};
+pub use drafts::GridDraft;
 use laravel::config::Section;
 use laravel::{ai, auth::Authenticated, config::ai::OpenAi, crypt, db, prelude::*, time::ToSpan};
 use serde::{Deserialize, Serialize};
@@ -99,12 +104,44 @@ pub enum Purpose {
     World,
     Interpret,
     Builder,
+    MapDraft,
+    SpriteDraft,
+    Discovery,
+    Dialogue,
+    Event,
+    Enrich,
 }
+impl Purpose {
+    fn publishes(self) -> bool {
+        matches!(self, Self::World | Self::Event)
+    }
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Direction {
+    duty: crate::game::Directive,
+    line: String,
+}
+fn direction(reply: &str) -> laravel::Result<Json<Value>> {
+    let invalid = || {
+        laravel::abort_with(
+            422,
+            "The storyteller did not return a valid direction. Give the resident a direction manually.",
+        )
+    };
+    let suggestion: Direction = serde_json::from_str(reply).map_err(|_| invalid())?;
+    if suggestion.line.trim().is_empty() || suggestion.line.len() > 240 {
+        return Err(invalid());
+    }
+    Ok(Json(json!({"duty":suggestion.duty,"text":suggestion.line})))
+}
+
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Prompt {
     purpose: Purpose,
     game: Option<u64>,
+    subject: Option<u16>,
     #[validate(required, max_length(800))]
     prompt: String,
 }
@@ -117,38 +154,78 @@ pub async fn generate(
     if !user.permissions().ai {
         return Err(laravel::abort(403));
     }
-    let Prompt { purpose, game, prompt } = input;
+    let Prompt {
+        purpose,
+        game,
+        prompt,
+        subject,
+    } = input;
+    let subject = || subject.map(usize::from).ok_or_else(|| laravel::abort(422));
     let mut original_epoch = None;
-    let (billing, context) = if let Some(id) = game {
+    let mut original_actor = None;
+    let draft = drafts::Draft::for_purpose(purpose);
+    let (billing, context) = if let Some(kind) = draft {
+        (uid, kind.instructions(&user, game).await?)
+    } else if let Some(id) = game {
         let g = Game::read(id, &user).await?;
         original_epoch = Some(g.epoch);
-        if purpose == Purpose::World {
-            if !g.powers(&user).narrate {
+        if purpose.publishes() || purpose == Purpose::Enrich {
+            if !(if purpose == Purpose::Enrich {
+                g.powers(&user).intervene
+            } else {
+                g.powers(&user).narrate
+            }) {
                 return Err(laravel::abort(403));
             }
-            (
-                g.owner,
-                format!(
+            let instruction = match purpose {
+                Purpose::Enrich => {
+                    let scene = valid(g.world.resident_scene(&g.blueprint, subject()?))?;
+                    format!(
+                        "Suggest an NPC response to this scene. Reply with one JSON object with exactly two fields. duty must be Resume, Home or Work. line must be a short greeting under 240 bytes. No markdown. NPC data: {scene}"
+                    )
+                }
+                Purpose::Event => {
+                    let event = g.world.public_scene(&g.blueprint);
+                    format!(
+                        "Narrate this public scene to the whole table in under 80 words. Do not change outcomes or invent hidden information. Public scene: {event}"
+                    )
+                }
+                _ => format!(
                     "As a tabletop narrator, describe the requested moment in under 80 words. No game changes. World: {}",
                     g.title
                 ),
-            )
+            };
+            (g.owner, instruction)
         } else {
             if !g.allows() {
                 return Err(laravel::abort(404));
             }
-            let actor = g
-                .world
-                .actors
-                .get(&g.world.focus(uid))
-                .ok_or_else(|| laravel::abort(409))?;
-            let task = if purpose == Purpose::Interpret {
-                "Translate this move to exactly one word from north, south, east, west, rest, treat, defend, strike, flee, unknown. No punctuation.".to_string()
-            } else {
-                format!(
+            let actor_id = g.world.focus(uid);
+            original_actor = Some(actor_id);
+            let actor = g.world.actors.get(&actor_id).ok_or_else(|| laravel::abort(409))?;
+            let task = match purpose {
+                Purpose::Interpret => concat!(
+                    "Translate this move to exactly one word from north, south, east, west, rest, ",
+                    "treat, defend, strike, flee, unknown. No punctuation."
+                )
+                .into(),
+                Purpose::Discovery => {
+                    let scene = valid(g.world.discovery_scene(actor_id, &g.blueprint, subject()?))?;
+                    format!(
+                        "Describe this visible location to the player in under 60 words. Use sensory details, no new items, secrets or outcomes. Visible scene: {scene}"
+                    )
+                }
+                Purpose::Dialogue => {
+                    let scene = valid(g.world.dialogue_scene(actor_id, &g.blueprint, subject()?))?;
+                    format!(
+                        "Reply in character in under 60 words based only on this encounter. No promises of game effects, clues or transactions. Resident: {scene}"
+                    )
+                }
+                Purpose::Personal => format!(
                     "Offer a short personal narrative, without changing outcomes. The player is a {} in {}.",
                     actor.class, g.world.regions[actor.region].name
-                )
+                ),
+                _ => return Err(laravel::abort(422)),
             };
             (uid, task)
         }
@@ -162,9 +239,12 @@ pub async fn generate(
     };
     let p = profile(billing).await?;
     let provider = p.provider;
-    let pending = ai::prompt(format!("{context}\nPlayer request: {prompt}"))
-        .max_tokens(220)
-        .timeout(15.seconds());
+    let pending = if draft.is_some() {
+        ai::agent(context).prompt(prompt).max_tokens(600)
+    } else {
+        ai::prompt(format!("{context}\nPlayer request: {prompt}")).max_tokens(220)
+    }
+    .timeout(15.seconds());
     let pending = match provider {
         Mode::Managed if settings.managed => pending,
         Mode::Personal => {
@@ -209,15 +289,40 @@ pub async fn generate(
         .ok_or_else(|| laravel::abort(500))
     })
     .await?;
+    if let Some(kind) = draft {
+        let response = pending
+            .output::<GridDraft>()
+            .await
+            .map_err(|_| laravel::abort_with(503, "No valid draft was returned. Your work is unchanged."))?;
+        record_usage(receipt, response.usage.total_tokens() as i64).await?;
+        return kind
+            .render(response.output)
+            .map(Json)
+            .ok_or_else(|| laravel::abort_with(502, "The proposed grid did not match the palette or dimensions."));
+    }
     let response = pending
         .await
         .map_err(|_| laravel::abort_with(503, "Narration unavailable. Play can continue."))?;
-    let tokens = response.usage.total_tokens() as i64;
-    db::query!("UPDATE ai_usage SET tokens={tokens} WHERE id={receipt}")
-        .update()
-        .await?;
+    record_usage(receipt, response.usage.total_tokens() as i64).await?;
+    if matches!(purpose, Purpose::Enrich | Purpose::Dialogue | Purpose::Discovery)
+        && let Some(game_id) = game
+    {
+        let g = Game::read(game_id, &user).await?;
+        if Some(g.epoch) != original_epoch {
+            return Err(laravel::abort(409));
+        }
+        if purpose == Purpose::Enrich {
+            if !g.powers(&user).intervene {
+                return Err(laravel::abort(403));
+            }
+            return direction(&response.output);
+        }
+        if !g.allows() || original_actor != Some(g.world.focus(uid)) {
+            return Err(laravel::abort(404));
+        }
+    }
     let text: String = response.output.chars().take(800).collect();
-    if purpose == Purpose::World
+    if purpose.publishes()
         && let Some(id) = game
     {
         db::transaction(async |_| {
@@ -236,4 +341,11 @@ pub async fn generate(
         notify(id, None).await;
     }
     Ok(Json(json!({"text":text})))
+}
+
+async fn record_usage(receipt: i64, tokens: i64) -> laravel::Result<()> {
+    db::query!("UPDATE ai_usage SET tokens={tokens} WHERE id={receipt}")
+        .update()
+        .await?;
+    Ok(())
 }

@@ -19,6 +19,8 @@ pub struct Resident {
     pub work: usize,
     pub routine: Routine,
     pub important: bool,
+    #[serde(default)]
+    pub dialogue: bool,
     pub sight: u8,
 }
 
@@ -211,6 +213,44 @@ impl World {
         Ok(())
     }
 
+    pub fn dialogue_scene(&self, id: Id, bp: &Blueprint, index: usize) -> Outcome<Value> {
+        let a = self.actors.get(&id).ok_or("Enter the world first.")?;
+        let l = &bp.settings.living;
+        let r = l.residents.get(index).ok_or("No contact here.")?;
+        let mind = self.ecology.minds.get(index).ok_or("No contact here.")?;
+        if !r.dialogue
+            || a.hp == 0
+            || self.fight(id).is_some()
+            || r.region != a.region
+            || distance(a.at, mind.at) > 1
+            || self.regions[r.region].tiles[mind.at].solid()
+            || !self.visible(id, bp)[mind.at]
+        {
+            return Err("Talk to an available resident first.");
+        }
+        let bond = a
+            .personal
+            .bonds
+            .get(&index)
+            .filter(|b| b.visits > 0)
+            .ok_or("Talk to the resident first.")?;
+        let masked = self.masked(a);
+        let standing = a.journey.standing.get(&r.faction).copied().unwrap_or_default();
+        if !bond.welcomes(l, standing, masked) {
+            return Err("This resident declines to speak.");
+        }
+        let relationship = (!masked).then(|| json!({"visits":bond.visits,"trust":bond.trust,"fear":bond.fear}));
+        Ok(json!({"name":r.name,"faction":r.faction,"hungry":mind.hungry,"relationship":relationship}))
+    }
+
+    pub fn resident_scene(&self, bp: &Blueprint, index: usize) -> Outcome<Value> {
+        let r = bp.settings.living.residents.get(index).ok_or("Unknown resident.")?;
+        let mind = self.ecology.minds.get(index).ok_or("Unknown resident.")?;
+        Ok(
+            json!({"name":r.name,"faction":r.faction,"routine":r.routine,"hungry":mind.hungry,"duty":mind.duty,"night":self.night(bp),"weather":self.weather(bp)}),
+        )
+    }
+
     pub(super) fn masked(&self, a: &Actor) -> bool {
         a.personal.disguise_until > self.time
     }
@@ -227,7 +267,7 @@ impl World {
                 }
                 let bond = a.personal.bonds.get(&i);
                 Some(json!({"id":i,"name":r.name,"faction":r.faction,"at":mind.at,
-                "close":distance(a.at,mind.at)<=1,"hungry":mind.hungry,
+                "dialogue":r.dialogue,"close":distance(a.at,mind.at)<=1,"hungry":mind.hungry,
                 "trust":bond.map(|b|b.trust),"fear":bond.map(|b|b.fear),"visits":bond.map(|b|b.visits)}))
             })
             .collect()
@@ -306,8 +346,7 @@ impl World {
         bond.visits = bond.visits.saturating_add(1);
         let standing = a.journey.standing.get(&r.faction).copied().unwrap_or(0);
         let masked = a.personal.disguise_until > self.time;
-        let trusted = masked
-            || (bond.trust >= l.minimum_trust && (!l.faction_weight || standing >= 0) && bond.fear <= l.max_fear);
+        let trusted = bond.welcomes(l, standing, masked);
         let greeting = if trusted {
             mind.line.as_deref().unwrap_or(&r.greeting)
         } else {
@@ -335,5 +374,11 @@ impl World {
         }
         self.trigger(id, bp, Trigger::Speak);
         Ok(())
+    }
+}
+
+impl Bond {
+    fn welcomes(&self, l: &Living, standing: i16, masked: bool) -> bool {
+        masked || (self.trust >= l.minimum_trust && (!l.faction_weight || standing >= 0) && self.fear <= l.max_fear)
     }
 }

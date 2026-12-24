@@ -1,11 +1,12 @@
 import { AccountRules, Delegate, Spectator, Publish, type Powers, type Overrides } from './Governance';
-import { Prompt } from './Story';
+import { Prompt, type Duty } from './Story';
 import { ArtLibrary } from './Art';
 import { useState, useEffect, type FormEvent } from 'react';
 import { request, type Viewer } from '../connection';
 import { Grid } from './Grid';
 import { Builder, download } from './Builder';
 import { type Blueprint, type Tile, tiles } from './world';
+import type { Resident } from './living';
 type Access = {
     id: number;
     email: string;
@@ -28,7 +29,7 @@ type Admin = {
     history: { id: number; stamp: string; actor: number | null; action: string; subject: string }[];
 };
 type Management = {
-    residents: { name: string; region: number }[] | null;
+    residents: Pick<Resident, 'name' | 'region' | 'faction'>[] | null;
     assignments: Record<number, number>;
     title: string;
     owner: boolean;
@@ -259,30 +260,14 @@ export function Controls({ game, user }: { game: number; user: Viewer }) {
             )}
             <p role="status">{status}</p>
             <div className="fields">
-                {powers.intervene && !!g.residents?.length && (
-                    <form
-                        className="panel stack"
-                        onSubmit={(e) => {
-                            const data = fields(e);
-                            void send({ ...data, kind: 'Direct', resident: Number(data.resident) });
-                        }}
-                    >
-                        <h2>Direct a resident</h2>
-                        <select aria-label="Resident" name="resident">
-                            {g.residents.map((r, i) => (
-                                <option key={i} value={i}>
-                                    {r.name} · {g.regions?.[r.region]?.name}
-                                </option>
-                            ))}
-                        </select>
-                        <select aria-label="Duty" name="duty">
-                            <option>Resume</option>
-                            <option>Home</option>
-                            <option>Work</option>
-                        </select>
-                        <input name="line" maxLength={240} placeholder="Optional greeting override" />
-                        <button className="outline">Send direction</button>
-                    </form>
+                {powers.intervene && g.regions && !!g.residents?.length && (
+                    <Directions
+                        game={game}
+                        residents={g.residents}
+                        regions={g.regions}
+                        ai={user.permissions.ai}
+                        send={send}
+                    />
                 )}
                 {powers.narrate && (
                     <form className="panel stack" onSubmit={(e) => void send({ kind: 'Tell', ...fields(e) })}>
@@ -301,6 +286,9 @@ export function Controls({ game, user }: { game: number; user: Viewer }) {
             </div>
             {powers.build && <ArtLibrary id={game} admin={user.permissions.share_art} />}
             {powers.narrate && user.permissions.ai && <Prompt purpose="World" game={game} />}
+            {powers.narrate && user.permissions.ai && (
+                <Prompt purpose="Event" game={game} draft="Describe the latest world notice and current conditions." />
+            )}
             {powers.spectate && <Spectator game={game} theme={g.theme} />}
             {maps && (
                 <>
@@ -428,6 +416,82 @@ export function Controls({ game, user }: { game: number; user: Viewer }) {
                         ['player', 'dm'].includes(m.status) && <Delegate member={m} send={send} />}
                 </div>
             ))}
+        </div>
+    );
+}
+
+function Directions({
+    game,
+    residents,
+    regions,
+    ai,
+    send,
+}: {
+    game: number;
+    residents: Pick<Resident, 'name' | 'region' | 'faction'>[];
+    ai: boolean;
+    regions: Blueprint['regions'];
+    send: (change: Record<string, unknown>) => Promise<void>;
+}) {
+    const [resident, select] = useState(0),
+        [duty, setDuty] = useState<Duty>('Resume'),
+        [line, setLine] = useState(''),
+        [faction, setFaction] = useState(false);
+    return (
+        <div className="panel stack">
+            <h2>Direct a resident</h2>
+            <form
+                className="stack"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    void send({ kind: 'Direct', resident, duty, line, faction });
+                }}
+            >
+                <select
+                    aria-label="Resident"
+                    value={resident}
+                    onChange={(e) => {
+                        select(+e.target.value);
+                        setLine('');
+                        setDuty('Resume');
+                        setFaction(false);
+                    }}
+                >
+                    {residents.map((r, i) => (
+                        <option key={i} value={i}>
+                            {r.name} · {regions[r.region].name}
+                        </option>
+                    ))}
+                </select>
+                <label>
+                    <input type="checkbox" checked={faction} onChange={(e) => setFaction(e.target.checked)} />
+                    Also direct all of {residents[resident].faction}
+                </label>
+                <select aria-label="Duty" value={duty} onChange={(e) => setDuty(e.target.value as Duty)}>
+                    <option>Resume</option>
+                    <option>Home</option>
+                    <option>Work</option>
+                </select>
+                <input
+                    value={line}
+                    onChange={(e) => setLine(e.target.value)}
+                    maxLength={240}
+                    placeholder="Optional greeting override"
+                />
+                <button className="outline">Send direction</button>
+            </form>
+            {ai && (
+                <Prompt
+                    key={resident}
+                    purpose="Enrich"
+                    game={game}
+                    subject={resident}
+                    suggest={(next, text) => {
+                        setDuty(next);
+                        setLine(text);
+                    }}
+                />
+            )}
         </div>
     );
 }

@@ -70,3 +70,13 @@ Open `Mechanics` and choose a check method. The server uses these rules for lock
 The modifier adds a flat bonus or penalty after scaling. A success threshold replaces the difficulty target in every method except opposed rolls. For example, a threshold of eight with a modifier of two passes on a combined score of six.
 
 Critical success and failure override the regular comparison. Enter inclusive bounds on the score before flat adjustments. With a pool, use the number of successes. With advantage, use the kept die. Leave the fields blank to disable critical outcomes. `Show outcome only` keeps dice, bonuses and targets out of the journal.
+
+## Regenerate part of a map
+
+Open `Map` and expand `Generation area`. Choose the first and last rows and columns of the rectangle. The top left cell is column one, row one. `Regenerate` uses your seed in that area and preserves locked cells and the starting camp.
+
+With an AI connection, open `Optional AI terrain`. Describe the terrain and generate a preview. The proposed floor, grove, wall and water tiles use the same rectangle. Existing encounters and landmarks stay in place. Inspect the marked changes before choosing `Apply terrain`. If the proposal cuts a route, narrow the area or discard it. In regions that generate on arrival, applied changes are locked to preserve them.
+
+## Preview an original sprite
+
+In the world's artwork controls, choose the destination slot and set a tag. Open `Optional AI sprite`, describe a silhouette and generate a preview. The server converts a 16 × 16 grid into a PNG with transparency and seven colors. Discard the preview or publish it as a new version. Check the destination before publishing, especially if you can share art server-wide. The usual permissions and storage quotas apply.

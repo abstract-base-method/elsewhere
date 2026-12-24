@@ -101,6 +101,9 @@ impl World {
     }
 
     fn distribute(&mut self, event: &Scheduled, rule: &Rule, bp: &Blueprint) {
+        if matches!(rule.recipients, Recipients::World) {
+            self.ecology.public_event = Some(rule.text.clone());
+        }
         let party = self.actors[&event.actor].party;
         let chapter = bp.chapters.get(event.region);
         for (&uid, recipient) in &mut self.actors {
