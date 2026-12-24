@@ -110,6 +110,7 @@ impl World {
                 if next >= self.regions.len() || !matches!(map.tiles[pos], Tile::Camp | Tile::Exit) {
                     return Err("Travel from a camp or exit.");
                 }
+                self.regions[next].discover(bp.seed.wrapping_add(next as u32));
                 a.region = next;
                 a.at = START;
                 a.follow = None;

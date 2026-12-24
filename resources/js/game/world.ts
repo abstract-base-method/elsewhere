@@ -17,7 +17,12 @@ export const tiles = [
     'Exit',
 ] as const;
 export type Tile = (typeof tiles)[number];
-export type Region = { name: string; tiles: Tile[] };
+export type Region = {
+    name: string;
+    tiles: Tile[];
+    locked?: number[];
+    generation?: 'Authored' | 'OnArrival' | 'Layered';
+};
 export const triggers = ['Discover', 'Open', 'Defeat', 'Speak', 'Rest', 'Wound', 'Finish'] as const;
 export const effects = ['Heal', 'Harm', 'Supply', 'Experience', 'Infect', 'Cure', 'Renown', 'Broadcast'] as const;
 export const conditions = ['Always', 'Healthy', 'Wounded', 'Infected', 'AtCamp'] as const;

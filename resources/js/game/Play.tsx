@@ -1,3 +1,4 @@
+import { Travel } from './Travel';
 import { ReportForm } from './Reports';
 import { skills, type Skill } from './Chapters';
 import { Prompt } from './Story';
@@ -52,6 +53,7 @@ type View = {
     cells: (Tile | null)[];
     sight: boolean[];
     routes: string[];
+    visited: number[];
     combat: null | { at: number; hp: number; turn: boolean; remaining: number; enemy: string };
     time: number;
     weather: string;
@@ -542,18 +544,13 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         </form>
                     )}
                     {tab === 'Travel' && (
-                        <>
-                            <p>Travel from a camp or signpost.</p>
-                            {view.routes.map((r, region) => (
-                                <button
-                                    key={region}
-                                    className="outline"
-                                    onClick={() => void act({ kind: 'Travel', region })}
-                                >
-                                    {r}
-                                </button>
-                            ))}
-                        </>
+                        <Travel
+                            regions={view.routes}
+                            origin={actor.region}
+                            theme={view.theme}
+                            visited={view.visited}
+                            travel={(region) => void act({ kind: 'Travel', region })}
+                        />
                     )}
                     {tab === 'Party' && (
                         <>

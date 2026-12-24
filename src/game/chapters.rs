@@ -9,6 +9,7 @@ pub enum Skill {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Choice {
     pub label: String,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub outcome: String,
     pub faction_change: i8,
     pub method: Skill,
@@ -16,10 +17,13 @@ pub struct Choice {
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Chapter {
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub objective: String,
     pub faction: String,
     pub contact: String,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub clue: String,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub relic: String,
     pub choices: Vec<Choice>,
 }

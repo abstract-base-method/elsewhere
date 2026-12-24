@@ -16,4 +16,4 @@ Open `Sheet` to see contacts, relics and standing. At camp, spend a supply to tr
 
 ## Cross to another region
 
-Stand on a camp or exit. Select `Travel` and choose the next region. You arrive at its starting camp. Your journal travels with you.
+Stand on a camp or exit. Select `Travel` and choose a numbered pin or a region name. The compass marks your location and footprints mark previous visits. You arrive at its starting camp. Your journal travels with you.

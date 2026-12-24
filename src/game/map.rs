@@ -6,6 +6,10 @@ pub const SIZE: usize = WIDTH * 12;
 pub const START: usize = 98;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Region {
+    #[serde(default)]
+    pub generation: super::Generation,
+    #[serde(default)]
+    pub locked: Vec<usize>,
     pub name: String,
     pub tiles: Vec<Tile>,
 }
@@ -18,9 +22,13 @@ pub struct Blueprint {
     pub regions: Vec<Region>,
     pub settings: Settings,
     pub rules: Vec<Rule>,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub intro: String,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub enemy: String,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub guide: String,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub objective: String,
     pub classes: Vec<String>,
 }
@@ -56,7 +64,15 @@ impl Blueprint {
         }
         for (i, chapter) in self.chapters.iter().enumerate() {
             chapter.validate()?;
-            if !self.regions[i].tiles.contains(&Tile::Beacon) {
+            let region = &self.regions[i];
+            if !region.tiles.contains(&Tile::Beacon)
+                || (region.generation == super::Generation::OnArrival
+                    && region.locked.contains(&110)
+                    && !region
+                        .locked
+                        .iter()
+                        .any(|i| region.tiles.get(*i) == Some(&Tile::Beacon)))
+            {
                 return Err("Each chapter needs a beacon.");
             }
         }
@@ -64,7 +80,12 @@ impl Blueprint {
             || !(1..=8).contains(&self.regions.len())
             || !(1..=12).contains(&self.classes.len())
             || self.regions.iter().any(|r| {
-                r.name.trim().is_empty() || r.name.len() > 90 || r.tiles.len() != SIZE || r.tiles[START] != Tile::Camp
+                r.locked.len() > SIZE
+                    || r.locked.iter().any(|index| *index >= SIZE)
+                    || r.name.trim().is_empty()
+                    || r.name.len() > 90
+                    || r.tiles.len() != SIZE
+                    || r.tiles[START] != Tile::Camp
             })
             || self.rules.len() > 48
             || self
@@ -94,6 +115,8 @@ mod tests {
     #[test]
     fn walls_block_and_edges_never_wrap() {
         let mut map = Region {
+            generation: Default::default(),
+            locked: vec![],
             name: "East".into(),
             tiles: vec![Tile::Floor; SIZE],
         };

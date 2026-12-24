@@ -10,6 +10,8 @@ fn setup() -> (World, Blueprint) {
         chapters: vec![],
         seed: 1,
         regions: vec![Region {
+            generation: Generation::Authored,
+            locked: vec![],
             name: "Camp".into(),
             tiles,
         }],
@@ -191,4 +193,30 @@ fn simultaneous_cure_cancels_conditional_damage() {
     w.tick(&bp, 6000);
     assert!(!w.actors[&1].infected);
     assert_eq!(w.actors[&1].hp, 20);
+}
+
+#[test]
+fn first_arrival_keeps_painted_cells_and_never_resets_a_visited_map() {
+    let (_, mut bp) = setup();
+    let mut region = bp.regions[0].clone();
+    region.generation = Generation::OnArrival;
+    region.locked.push(START + 1);
+    bp.regions.push(region);
+    let mut w = World::new(&bp, 0);
+    assert_eq!(w.regions[1].tiles[110], Tile::Floor);
+    w.enter(1, "Fern", 0, &bp, 1).unwrap();
+    w.place(1, 80, Tile::Ruin).unwrap();
+    w.act(1, Action::Travel { region: 1 }, &bp, 200).unwrap();
+    assert_eq!(w.regions[1].tiles[START + 1], Tile::Guard);
+    assert_eq!(w.regions[1].tiles[80], Tile::Ruin);
+    assert_eq!(w.regions[1].tiles[110], Tile::Beacon);
+    w.place(1, 110, Tile::Floor).unwrap();
+    let mut restored: World = serde_json::from_value(serde_json::to_value(w).unwrap()).unwrap();
+    restored.act(1, Action::Travel { region: 0 }, &bp, 500).unwrap();
+    restored.act(1, Action::Travel { region: 1 }, &bp, 900).unwrap();
+    assert_eq!(restored.regions[1].tiles[110], Tile::Floor);
+    assert_eq!(
+        restored.view(1, &bp, 900).unwrap()["visited"],
+        serde_json::json!([0, 1])
+    );
 }
