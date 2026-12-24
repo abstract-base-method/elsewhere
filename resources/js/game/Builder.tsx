@@ -1,5 +1,6 @@
 import { CharacterEditor } from './CharacterEditor';
 import { LivingEditor } from './LivingEditor';
+import { DiceFields } from './Dice';
 import { Chapters } from './Chapters';
 import { Prompt } from './Story';
 import { useState, type FormEvent } from 'react';
@@ -350,6 +351,11 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                             </label>
                         );
                     })}
+                    <DiceFields
+                        check={bp.settings.check}
+                        rules={bp.settings.dice}
+                        change={(dice) => option({ dice })}
+                    />
                 </div>
             )}
             {page === 'Rules' && (

@@ -29,3 +29,9 @@ On your sheet, review skill bonuses and available talents. Learn talents at camp
 Caches can contain consumables. Select an item in the pack to use it once. Healing restores health, antidotes cure infection, provisions add supplies and mending reduces wounds. Each wound reduces checks by one.
 
 Falling can leave you downed until another traveler rescues you, end that character's journey permanently, or return you to camp. A return can cost supplies. In worlds with transformations, you wake with a different class and lose learned talents.
+
+## Try a roll
+
+Open `Dice` and select a method. To roll two six-sided dice plus one eight-sided die, choose `Combined`. Adjust the groups and modifier and select `Roll`. The server resolves the roll and returns the result to your journal. Enable `Share with party` to include current party members. Choose `Show outcome only` to hide the numbers from everyone, including yourself.
+
+Practice rolls use a base difficulty of ten and no character bonus. They leave combat, locks and story choices untouched. For a quick shared roll, type `/roll 2d6` in your journal.

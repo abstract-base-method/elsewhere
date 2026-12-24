@@ -290,3 +290,26 @@ fn an_absent_combatant_gets_grace_before_retreat() {
     assert!(w.fight(1).is_none());
     assert_eq!(w.actors[&1].supplies, 2);
 }
+#[test]
+fn practice_rolls_respect_party_boundaries_and_do_not_change_authored_checks() {
+    let (mut w, bp) = setup();
+    for id in 1..=2 {
+        w.act(id, Action::Party { leader: Some(1) }, &bp, 1).unwrap();
+    }
+    let make_roll = |share| Action::Cast {
+        check: Check::Combined,
+        dice: DiceRules {
+            modifier: -1,
+            threshold: Some(3),
+            ..Default::default()
+        },
+        share,
+    };
+    w.act(1, make_roll(false), &bp, 500).unwrap();
+    assert!(w.actors[&1].journal[0].contains("2d6 + 1d8"));
+    assert!(!w.actors[&2].journal[0].contains("Practice roll"));
+    w.act(1, make_roll(true), &bp, 1000).unwrap();
+    assert!(w.actors[&2].journal[0].contains("Practice roll"));
+    assert!(!w.view(3, &bp, 1000).unwrap().to_string().contains("Practice roll"));
+    assert_eq!(bp.settings.dice.modifier, 0);
+}

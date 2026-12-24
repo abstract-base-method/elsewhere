@@ -71,6 +71,7 @@ pub enum Check {
     Pool,
     Exploding,
     Opposed,
+    Combined,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum Persistence {
@@ -90,6 +91,7 @@ pub enum Death {
 pub struct Settings {
     pub tactics: super::Tactics,
     pub check: Check,
+    pub dice: super::DiceRules,
     pub difficulty: u8,
     pub sight: u8,
     pub hearing: u8,
@@ -113,6 +115,7 @@ impl Default for Settings {
         Self {
             tactics: Default::default(),
             check: Check::D20,
+            dice: Default::default(),
             difficulty: 10,
             sight: 6,
             hearing: 5,
@@ -137,34 +140,4 @@ pub fn roll(count: u8, faces: u16) -> Outcome<Vec<u16>> {
         return Err("Choose 1–20 dice with 2–1000 faces.");
     }
     Ok((0..count).map(|_| rand::rng().random_range(1..=faces)).collect())
-}
-impl Settings {
-    pub fn test(&self, bonus: u16) -> (bool, String) {
-        let mut rng = rand::rng();
-        let mut die = || rng.random_range(1u16..=20);
-        let target = self.difficulty as u16;
-        let (value, dc) = match self.check {
-            Check::D20 => (die() + bonus, target),
-            Check::Advantage => (die().max(die()) + bonus, target),
-            Check::Disadvantage => (die().min(die()) + bonus, target),
-            Check::Opposed => (die() + bonus, die()),
-            Check::Percentile => (rng.random_range(1..=100) + bonus * 5, target * 5),
-            Check::Pool => (
-                (0..5 + bonus).filter(|_| rng.random_range(1..=6) >= 4).count() as u16,
-                target.div_ceil(4),
-            ),
-            Check::Exploding => {
-                let mut score = bonus;
-                for _ in 0..20 {
-                    let n = die();
-                    score += n;
-                    if n != 20 {
-                        break;
-                    }
-                }
-                (score, target)
-            }
-        };
-        (value >= dc, format!("{:?} · {value} vs {dc}", self.check))
-    }
 }

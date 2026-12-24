@@ -55,3 +55,18 @@ Choose `Side quests and personal arcs` and a region. A personal quest could star
 Name up to twelve seasons, set their length and choose sunrise and sunset hours. Add a comma-separated weather cycle, one entry per day. The seed sets the first day's offset. Leave the cycle empty for fixed weather. Darkness and `Fog` reduce sight.
 
 Set travel and training to zero world minutes for instant results. Crafting and research take at least a minute. Allow up to three different activities at once. Rest and travel each need exclusive time. Session worlds stop advancing when empty. Continuous worlds keep running. Hybrid worlds can finish background work while away and hold arrivals and critical encounters until play resumes.
+
+## Tune checks
+
+Open `Mechanics` and choose a check method. The server uses these rules for locks, strikes and chapter choices. A roll succeeds when it meets or exceeds the target.
+
+- D20 uses one twenty-sided die. Advantage keeps the higher of two rolls and disadvantage keeps the lower.
+- Percentile uses a d100. Multiply the difficulty and character bonus by five.
+- A pool starts with five six-sided dice. Each character bonus point adds another die, up to twenty extra dice. Each four or better counts as one success. The target is one quarter of the difficulty, rounded up.
+- Opposed rolls compare the adjusted d20 with a second d20.
+- Exploding rolls add another d20 on a twenty, up to twenty dice in total.
+- Combined rolls sum up to six groups of dice. Choose up to twenty dice in total with two to one thousand faces each.
+
+The modifier adds a flat bonus or penalty after scaling. A success threshold replaces the difficulty target in every method except opposed rolls. For example, a threshold of eight with a modifier of two passes on a combined score of six.
+
+Critical success and failure override the regular comparison. Enter inclusive bounds on the score before flat adjustments. With a pool, use the number of successes. With advantage, use the kept die. Leave the fields blank to disable critical outcomes. `Show outcome only` keeps dice, bonuses and targets out of the journal.

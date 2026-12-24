@@ -86,6 +86,7 @@ impl Blueprint {
                 return Err("Each chapter needs a beacon.");
             }
         }
+        s.dice.validate()?;
         if self.theme > 4
             || !(1..=8).contains(&self.regions.len())
             || !(1..=12).contains(&self.classes.len())

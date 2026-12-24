@@ -1,6 +1,7 @@
 import { CharacterEntry, Advancement, Roster } from './Roster';
 import type { CharacterAction, Build, RosterFrame } from './characters';
 import { Society, type Life, type Order } from './Society';
+import { DiceTray, type Cast } from './Dice';
 import { Travel } from './Travel';
 import { ReportForm } from './Reports';
 import { skills, type Skill } from './Chapters';
@@ -14,7 +15,6 @@ import {
     ArrowUp,
     ArrowLeft,
     ArrowRight,
-    Dices,
     Compass,
     Settings,
     Heart,
@@ -95,6 +95,7 @@ type Action =
     | { kind: 'Tactic'; order: Tactic }
     | CharacterAction
     | { kind: 'Living'; order: Order }
+    | Cast
     | { kind: 'Resolve'; choice: number }
     | { kind: 'Train'; skill: Skill }
     | { kind: 'Move'; to: number }
@@ -596,39 +597,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                             <ReportForm game={game} others={view.others} />
                         </>
                     )}
-                    {tab === 'Dice' && (
-                        <form
-                            className="stack"
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                const f = new FormData(e.currentTarget);
-                                void act({
-                                    kind: 'Roll',
-                                    count: Number(f.get('count')),
-                                    faces: Number(f.get('faces')),
-                                    share: f.has('share'),
-                                });
-                                open('Journal');
-                            }}
-                        >
-                            <label>
-                                Dice
-                                <input name="count" type="number" min={1} max={20} defaultValue={1} />
-                            </label>
-                            <label>
-                                Faces
-                                <input name="faces" type="number" min={2} max={1000} defaultValue={20} />
-                            </label>
-                            <label>
-                                Share with party
-                                <input type="checkbox" name="share" />
-                            </label>
-                            <button className="primary">
-                                <Dices />
-                                Roll
-                            </button>
-                        </form>
-                    )}
+                    {tab === 'Dice' && <DiceTray cast={async (action) => (await act(action))?.actor.journal[0]} />}
                     {tab === 'Travel' && (
                         <p>
                             {view.life.travel.enabled

@@ -8,6 +8,7 @@ pub enum Action {
     Travel { region: usize },
     Inspect { at: usize },
     Interact { at: usize },
+    Cast { check: Check, dice: DiceRules, share: bool },
     Roll { count: u8, faces: u16, share: bool },
     Speak { channel: Channel, text: String },
     Treat,
@@ -75,13 +76,14 @@ impl World {
                     }
                     | Action::Speak { .. }
                     | Action::Roll { .. }
+                    | Action::Cast { .. }
             )
         {
             return Err("Finish the encounter first.");
         }
         if !matches!(
             action,
-            Action::Speak { .. } | Action::Roll { .. } | Action::Living { order: Order::Vote }
+            Action::Speak { .. } | Action::Roll { .. } | Action::Cast { .. } | Action::Living { order: Order::Vote }
         ) {
             a.resting = None;
             a.withdraw_consent();
@@ -263,6 +265,16 @@ impl World {
                     return Err("Join that party first.");
                 }
                 a.follow = leader;
+            }
+            Action::Cast { check, dice, share } => {
+                dice.validate()?;
+                let (_, summary) = dice.check(check, 0, 10);
+                let text = format!("{who} · Practice roll · {summary}");
+                for (uid, b) in &mut self.actors {
+                    if *uid == id || (share && party.is_some() && b.party == party) {
+                        b.note(&text)
+                    }
+                }
             }
             Action::Roll { count, faces, share } => {
                 let dice = roll(count, faces)?;
