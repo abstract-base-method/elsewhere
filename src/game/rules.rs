@@ -59,6 +59,7 @@ pub struct Rule {
     #[serde(alias = "then")]
     pub effect: Effect,
     pub amount: u8,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub text: String,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -100,6 +101,7 @@ pub struct Settings {
     pub safe_seconds: u16,
     pub turn_seconds: u16,
     pub rest_seconds: u16,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub weather: String,
     pub allow_global: bool,
 }

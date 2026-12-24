@@ -154,3 +154,34 @@ async fn private_game_checks_access_and_replays(app: Application) -> laravel::Re
     app.get(&url).acting_as(&player).await.assert_not_found();
     Ok(())
 }
+
+#[laravel::test]
+async fn blank_world_round_trips_through_import_and_publish(app: Application) -> laravel::Result<()> {
+    let creator = create!(User {
+        name: "Fern",
+        email: "fern@example.org",
+        password: "test password",
+        role: Role::Creator
+    })
+    .await?;
+    let mut tiles = vec!["Floor"; 192];
+    tiles[98] = "Camp";
+    let blueprint = json!({
+        "theme":0,"seed":42,"regions":[{"name":"First region","tiles":tiles}],
+        "intro":"","guide":"","objective":"","enemy":"Guardian","classes":["Explorer"],
+        "settings":{},"chapters":[],"rules":[]
+    });
+    app.post("/blueprints")
+        .acting_as(&creator)
+        .json(json!({"blueprint":blueprint}))
+        .await
+        .assert_ok();
+    app.post("/games")
+        .acting_as(&creator)
+        .json(json!({
+            "blueprint":blueprint, "visibility":"Private","capacity":0,"title":"Blank"
+        }))
+        .await
+        .assert_ok();
+    Ok(())
+}

@@ -17,6 +17,12 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, VecDeque};
 
 pub type Id = u64;
+
+// Laravel converts empty inputs to null. Authored copy is optional on blank maps.
+fn optional_text<'de, D: serde::Deserializer<'de>>(input: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(input)?.unwrap_or_default())
+}
+
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Actor {
     pub name: String,

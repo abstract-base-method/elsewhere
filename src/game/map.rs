@@ -22,9 +22,13 @@ pub struct Blueprint {
     pub regions: Vec<Region>,
     pub settings: Settings,
     pub rules: Vec<Rule>,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub intro: String,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub enemy: String,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub guide: String,
+    #[serde(default, deserialize_with = "super::optional_text")]
     pub objective: String,
     pub classes: Vec<String>,
 }
