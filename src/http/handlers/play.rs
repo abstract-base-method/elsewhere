@@ -2,33 +2,50 @@ mod movement;
 mod observation;
 use super::games::{Game, decode, now, valid};
 use crate::events::changed::WorldChanged;
-use crate::game::Tactic;
 use crate::{
-    game::{Action, Profile, RosterOrder},
+    game::{Action, Id, Profile, Projection, RosterOrder, Tactic},
     models::User,
 };
 use laravel::{auth::Authenticated, db, prelude::*};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-fn frame(g: &Game, user: &User, now: u64) -> laravel::Result<Json<Value>> {
+#[derive(Serialize)]
+pub struct Frame {
+    focus: Id,
+    roster: Value,
+    theme: u8,
+    title: String,
+    epoch: i64,
+    pub manager: bool,
+    classes: Vec<String>,
+    customize: bool,
+    channel: String,
+    view: Option<Projection>,
+}
+
+fn frame(g: &Game, user: &User, now: u64) -> laravel::Result<Json<Frame>> {
     let focus = g.world.focus(user.id);
     let view = if g.world.actors.contains_key(&focus) {
-        Some(valid(g.world.view(focus, &g.blueprint, now))?)
+        Some(valid(g.world.projection(focus, &g.blueprint, now))?)
     } else {
         None
     };
-    let mut metadata = json!({
-     "focus":focus,"roster":g.world.roster_sheet(user.id,&g.blueprint), "theme":g.blueprint.theme,
-     "title":g.title, "epoch":g.epoch, "manager":g.manages(user),
-     "classes":g.blueprint.classes, "customize":g.blueprint.settings.customize,
-     "channel":format!("world.{}.{}.{}",g.id,user.id,user.generation),
-    });
-    metadata["view"] = view.unwrap_or(Value::Null);
-    Ok(Json(metadata))
+    Ok(Json(Frame {
+        focus,
+        roster: g.world.roster_sheet(user.id, &g.blueprint),
+        theme: g.blueprint.theme,
+        title: g.title.clone(),
+        epoch: g.epoch,
+        manager: g.manages(user),
+        classes: g.blueprint.classes.clone(),
+        customize: g.blueprint.settings.customize,
+        channel: format!("world.{}.{}.{}", g.id, user.id, user.generation),
+        view,
+    }))
 }
 
-pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Json<Value>> {
+pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Json<Frame>> {
     observation::view(id, &user).await
 }
 
@@ -59,7 +76,7 @@ pub async fn command(
     user: Authenticated<User>,
     Params(id): Params<u64>,
     Valid(input): Valid<Command>,
-) -> laravel::Result<Json<Value>> {
+) -> laravel::Result<Json<Frame>> {
     let Command {
         nonce,
         epoch,
