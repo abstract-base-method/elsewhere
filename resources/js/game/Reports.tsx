@@ -45,7 +45,7 @@ export function ReportForm({ game, others }: { game: number; others: Witness[] }
         }
     }
     return (
-        <details className="st-report">
+        <details className="st-report" open>
             <summary>Report a problem</summary>
             <form
                 className="stack"

@@ -101,21 +101,6 @@
 .columns > * {
     min-width: 0;
 }
-.intro {
-    height: 60vh;
-    border-radius: 10px;
-}
-.shell:has(.play) {
-    padding: 1.2rem 4vw;
-}
-.play {
-    grid-template-columns: minmax(0, 2fr) minmax(365px, 1fr);
-}
-.play > section {
-    max-width: min(100%, 110vh);
-    margin: auto;
-    width: 100%;
-}
 .board {
     position: relative;
     isolation: isolate;
@@ -155,8 +140,46 @@
     filter: saturate(0.55) brightness(0.5);
 }
 .square.Water {
-    background: repeating-radial-gradient(ellipse 65% 17% at 50% 0%, #32617b 0%, #4e8a97 5%, #235671 23%, #1e516b 33%);
-    background-size: 100% 100%;
+    background: #256880 url(/mist.webp);
+    background-size: 400% 300%;
+    background-blend-mode: luminosity;
+    box-shadow:
+        inset 0 0 12px #56cddf6b,
+        inset 0 0 0 100px #2a91b565;
+    border-radius: 15%;
+}
+.token.resident {
+    z-index: 3;
+}
+.resident .portrait {
+    width: 67%;
+    box-shadow:
+        0 0 0 2px #77dcbb,
+        0 2px 9px #031616;
+}
+.resident svg {
+    position: absolute;
+    right: 7%;
+    top: 5%;
+    width: 34%;
+    height: 34%;
+    color: #b3ffe6;
+    fill: #205348;
+    stroke-width: 2;
+    filter: drop-shadow(1px 2px 1px #051022);
+}
+.resident.coLocated {
+    z-index: 6;
+}
+.resident.coLocated svg {
+    width: 43%;
+    height: 43%;
+    top: -3%;
+    right: auto;
+    left: -3%;
+}
+.square.occupied .figure {
+    opacity: 0.16;
 }
 .biome2 .square:not(.dark, .memory) {
     background-color: #7c4688;
@@ -290,49 +313,13 @@ i.prop {
 .tileName {
     display: none;
 }
-.log {
-    height: clamp(140px, 32vh, 450px);
-    overflow-y: auto;
-}
-.log p {
-    font-size: 0.95rem;
-    border-bottom: 1px solid #ffffff10;
-    padding: 0.7rem 0;
-}
-.log p:first-child {
-    color: var(--pale);
-}
-.pad {
-    display: none;
-}
-@media (max-width: 1000px), (pointer: coarse) {
-    .pad {
-        display: flex;
-    }
-    .pad button {
-        flex: 1;
-    }
-}
 @media (max-width: 960px) {
-    .columns,
-    .play {
+    .columns {
         grid-template-columns: 100%;
-    }
-    .intro {
-        display: none;
-    }
-    .play .panel {
-        padding: 1rem;
-    }
-    .shell {
-        padding: 2rem 4vw;
     }
     .bar button,
     .bar a {
         padding: 0.5rem;
-    }
-    .play > section {
-        max-width: 100%;
     }
 }
 .regionMap {

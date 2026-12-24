@@ -1,3 +1,4 @@
+import { MessageCircle } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { figures, position as spritePosition } from './builtins';
 import { type Tile, width } from './world';
@@ -93,6 +94,18 @@ export function Grid({
         >
             {cells.map((tile, i) => {
                 const person = residents.find((r) => r.at === i);
+                const edge =
+                    tile && sight
+                        ? {
+                              borderTopLeftRadius: i % width && !cells[i - 1] && !cells[i - width] ? '35%' : undefined,
+                              borderTopRightRadius:
+                                  i % width !== width - 1 && !cells[i + 1] && !cells[i - width] ? '35%' : undefined,
+                              borderBottomLeftRadius:
+                                  i % width && !cells[i - 1] && !cells[i + width] ? '35%' : undefined,
+                              borderBottomRightRadius:
+                                  i % width !== width - 1 && !cells[i + 1] && !cells[i + width] ? '35%' : undefined,
+                          }
+                        : {};
                 const label = [
                     tile ?? 'Unknown',
                     (i % width) + 1 + ', ' + (Math.floor(i / width) + 1),
@@ -114,7 +127,11 @@ export function Grid({
                         style={
                             tile
                                 ? {
-                                      backgroundPosition: ground(i, theme),
+                                      ...edge,
+                                      backgroundPosition:
+                                          tile === 'Water'
+                                              ? ((i % 4) * 100) / 3 + '% ' + (Math.floor(i / width) % 3) * 50 + '%'
+                                              : ground(i, theme),
                                       borderBottomWidth: heights[i] ? heights[i] * 2 : undefined,
                                   }
                                 : undefined
@@ -127,6 +144,7 @@ export function Grid({
                             tile && sight && !sight[i] ? 'memory' : '',
                             marked.includes(i) ? 'marked' : '',
                             selection === i ? 'target' : '',
+                            at === i ? 'occupied' : '',
                         ].join(' ')}
                         onFocus={(e) => {
                             point(i);
@@ -142,16 +160,25 @@ export function Grid({
                     >
                         {tile && (custom(tile) ?? miniature(theme, tile))}
                         {at !== undefined && at !== i && sight?.[i] && (person || notable) && (
-                            <span className="tileName">{person?.name ?? tile}</span>
+                            <span className="tileName">{notable ? tile : person?.name}</span>
                         )}
                     </button>
                 );
             })}
-            {residents.map((r) => (
-                <span key={'npc' + r.id} className="token resident" style={position(r.at)}>
-                    {custom('Guide') ?? miniature(theme, 'Guide')}
-                </span>
-            ))}
+            {residents.map((r) => {
+                const shared = r.at === at || groups.has(r.at) || cells[r.at] !== 'Floor';
+                const index = [2, 6, 10, 13, 15][theme];
+                return (
+                    <span
+                        key={'npc' + r.id}
+                        className={'token resident' + (shared ? ' coLocated' : '')}
+                        style={position(r.at)}
+                    >
+                        {!shared && <Portrait id={index === portrait ? index - 1 : index} />}
+                        <MessageCircle />
+                    </span>
+                );
+            })}
             {[...groups].map(([i, n]) => (
                 <span key={i} className={'token friend' + (i === at ? ' shared' : '')} style={position(i)}>
                     {i !== at && (custom('Friend') ?? miniature(theme, 'Friend'))}
