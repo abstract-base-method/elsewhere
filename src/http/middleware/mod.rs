@@ -6,6 +6,12 @@ use laravel::prelude::*;
 pub use handle_inertia_requests::HandleInertiaRequests;
 
 #[middleware]
-pub async fn example_middleware(request: Request, next: Next) -> Response {
-    next.run(request).await
+pub async fn current_session(request: Request, next: Next) -> laravel::Result<Response> {
+    if let Some(user) = request.user::<crate::models::User>().await?
+        && (user.suspended || request.session()?.get::<i64>("generation").unwrap_or(0) != user.generation)
+    {
+        request.session()?.invalidate()?;
+        return Err(laravel::abort(403));
+    }
+    Ok(next.run(request).await)
 }

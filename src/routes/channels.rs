@@ -1,5 +1,1 @@
-use laravel::broadcast::Channels;
-
-pub fn routes(channel: &mut Channels) {
-    channel.private("example-channel", async || true);
-}
+pub fn routes(_: &mut laravel::broadcast::Channels) {}
