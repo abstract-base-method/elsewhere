@@ -1,5 +1,10 @@
-use laravel::inertia::{self, Page, props};
+use crate::models::User;
+use laravel::{
+    auth::Authenticated,
+    inertia::{self, Page, props},
+};
 
-pub async fn show() -> Page {
-    inertia::render("Welcome", props! { laravelVersion => laravel::VERSION })
+#[laravel::auth::page(login)]
+pub async fn show(user: Option<Authenticated<User>>) -> Page {
+    inertia::render("Welcome", props! {signedIn=>user.is_some()})
 }
