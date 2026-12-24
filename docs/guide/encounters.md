@@ -35,3 +35,14 @@ Falling can leave you downed until another traveler rescues you, end that charac
 Open `Dice` and select a method. To roll two six-sided dice plus one eight-sided die, choose `Combined`. Adjust the groups and modifier and select `Roll`. The server resolves the roll and returns the result to your journal. Enable `Share with party` to include current party members. Choose `Show outcome only` to hide the numbers from everyone, including yourself.
 
 Practice rolls use a base difficulty of ten and no character bonus. They leave combat, locks and story choices untouched. For a quick shared roll, type `/roll 2d6` in your journal.
+
+## Choose a technique
+
+An unlocked ability appears beside your normal combat actions. It uses a turn and costs the listed supplies, even on a failed check. Watch the enemy's counterattack before choosing.
+
+- Assault deals the full power as damage.
+- Drain deals full damage and heals you for half the power, rounded up.
+- Riposte deals half damage, rounded up, and blocks up to the full power of the counterattack. A full block prevents poison and theft.
+- Mend restores health equal to the ability's power.
+
+Defeating a guard clears its tile. Defeating a sentry summoned by a failed gate check opens the gate. Everyone still fighting receives the encounter rewards.

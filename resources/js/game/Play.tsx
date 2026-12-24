@@ -1,3 +1,4 @@
+import type { Available, Departure } from './adventure';
 import { CharacterEntry, Advancement, Roster } from './Roster';
 import type { CharacterAction, Build, RosterFrame } from './characters';
 import { Society, type Life, type Order } from './Society';
@@ -71,7 +72,16 @@ type View = {
     sight: boolean[];
     routes: string[];
     visited: number[];
-    combat: null | { at: number; hp: number; turn: boolean; remaining: number; enemy: string };
+    departures: Departure[] | null;
+    combat: null | {
+        at: number;
+        hp: number;
+        turn: boolean;
+        remaining: number;
+        enemy: string;
+        attack: string | null;
+        abilities: Available[];
+    };
     time: number;
     weather: string;
     quest: string;
@@ -93,6 +103,7 @@ type Frame = RosterFrame & {
 };
 type Action =
     | { kind: 'Tactic'; order: Tactic }
+    | { kind: 'Ability'; index: number }
     | CharacterAction
     | { kind: 'Challenge'; resident: number }
     | { kind: 'Living'; order: Order }
@@ -425,12 +436,23 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                                 {Math.ceil(fight.remaining / 1000)}s
                             </h3>
                             <div className="bar">
+                                {fight.attack && <span>Counterattack · {fight.attack}</span>}
                                 {(['Strike', 'Defend', 'Flee'] as const).map((kind) => (
                                     <button key={kind} disabled={!fight.turn} onClick={() => void act({ kind })}>
                                         {kind}
                                     </button>
                                 ))}
                             </div>
+                            {fight.abilities.map((move) => (
+                                <button
+                                    key={move.index}
+                                    disabled={!fight.turn || actor.supplies < move.cost}
+                                    className="outline"
+                                    onClick={() => void act({ kind: 'Ability', index: move.index })}
+                                >
+                                    {move.name} · {move.skill} · {move.effect} {move.power} · {move.cost} supplies
+                                </button>
+                            ))}
                         </div>
                     ) : (
                         <div className="bar">
@@ -625,6 +647,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                     )}
                     {tab === 'Travel' && view.life.travel.enabled && (
                         <Travel
+                            departures={view.departures}
                             regions={view.routes}
                             origin={actor.region}
                             theme={view.theme}

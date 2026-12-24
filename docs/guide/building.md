@@ -92,3 +92,17 @@ Use a notice for a bell or shift change. Add a supply grant, healing or a cure w
 Add a ruler under `Residents and reputation`. Select `Allow combat` if players can challenge the ruler. Under `Side quests and personal arcs`, set `Requires living resident` to this ruler. Decide whether losing them fails the quest or replaces unfinished steps with a final action such as resting to gather the survivors. Describe the loss in `Alternate outcome`.
 
 The first loss changes the quest for every party, including later arrivals. Completed stories keep their original resolution. Travelers who already visited the quest's region learn of the change when the quest is available. Others discover it on arrival. The engine keeps this history even if a director restores the resident.
+
+## Build an encounter
+
+Paint a guard or a gate on the map. In `Encounters`, add an enemy and select its region. Keep `Region default` to cover all encounters there, or select a particular guard or gate. A tile assignment takes priority. Unassigned regions use the world enemy with twelve health and three damage.
+
+Name the counterattack and set damage. A strike wounds the attacker. Poison also infects them. Plunder steals a supply. The last successful hit ends the encounter before the enemy can respond. Every remaining participant earns the selected rewards. Experience follows the world's progression setting and an item needs a free inventory slot.
+
+Add an active ability, choose its skill and set its power and supply cost. Restrict it by minimum level, class or a learned talent. A world can have up to 48 enemy assignments and 24 abilities. Check references after removing items, talents or classes.
+
+## Connect a landmark
+
+Create another region for an interior, settlement or wilderness area. Paint an exit where travelers should enter, then choose a camp or exit on the destination map. Lock custom exits on generated maps. In `Encounters`, add a passage, give it a name and select both landmarks.
+
+A passage works in both directions. Each entrance can reach several regions, with one route per destination region. Adding the first passage restricts travel throughout the world to your chosen routes. Check that every required region is reachable. Removing all passages restores open travel from camps and exits.

@@ -1,4 +1,5 @@
 import { TerrainTools } from './Drafts';
+import { AdventureEditor } from './AdventureEditor';
 import { CharacterEditor } from './CharacterEditor';
 import { LivingEditor } from './LivingEditor';
 import { DiceFields } from './Dice';
@@ -90,7 +91,17 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                 </button>
             </div>
             <div className="bar">
-                {['Setting', 'Map', 'Chapters', 'Characters', 'Society', 'Mechanics', 'Rules', 'Publish'].map((tab) => (
+                {[
+                    'Setting',
+                    'Map',
+                    'Chapters',
+                    'Encounters',
+                    'Characters',
+                    'Society',
+                    'Mechanics',
+                    'Rules',
+                    'Publish',
+                ].map((tab) => (
                     <button key={tab} className={page === tab ? 'selected' : ''} onClick={() => show(tab)}>
                         {tab}
                     </button>
@@ -310,6 +321,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                     </div>
                 </div>
             )}
+            {page === 'Encounters' && <AdventureEditor bp={bp} change={(adventure) => option({ adventure })} />}
             {page === 'Chapters' && <Chapters bp={bp} change={change} />}
             {page === 'Society' && <LivingEditor bp={bp} change={(living) => option({ living })} />}
             {page === 'Mechanics' && (

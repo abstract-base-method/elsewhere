@@ -90,6 +90,7 @@ pub enum Death {
 #[serde(default)]
 pub struct Settings {
     pub tactics: super::Tactics,
+    pub adventure: super::Adventure,
     pub check: Check,
     pub dice: super::DiceRules,
     pub difficulty: u8,
@@ -113,6 +114,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            adventure: Default::default(),
             tactics: Default::default(),
             check: Check::D20,
             dice: Default::default(),

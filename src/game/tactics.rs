@@ -236,7 +236,7 @@ impl World {
                 a.note("You withdrew to camp while disconnected.");
             } else {
                 if response == Timeout::Skip {
-                    a.hp = a.hp.saturating_sub(3);
+                    a.retaliate(s.adventure.adversary(f.region, f.at), 0, self.time);
                     a.note("Turn skipped. You were struck.");
                 } else if response == Timeout::Survive && a.supplies > 0 && a.hp < 12 {
                     a.supplies -= 1;

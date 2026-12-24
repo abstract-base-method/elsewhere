@@ -119,7 +119,7 @@ impl Blueprint {
         {
             return Err("Check the map, camp, rules and class limits.");
         }
-        Ok(())
+        s.adventure.validate(self)
     }
 }
 #[cfg(test)]
