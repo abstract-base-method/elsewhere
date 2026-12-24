@@ -1,0 +1,352 @@
+.landing {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 100svh;
+    padding: 0 6.5vw;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #0b0915;
+}
+.panorama,
+.panorama::after,
+.fireflies {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+.panorama {
+    animation: dawn 0.85s ease-out;
+}
+.panorama::after {
+    content: '';
+    background:
+        linear-gradient(180deg, #0907159e, transparent 20%, transparent 58%, #0a0817d9 87%, #0a0915),
+        linear-gradient(85deg, #080719ee, #0c092288 33%, transparent 65%);
+}
+.fireflies {
+    background:
+        radial-gradient(circle, #ffefa6, transparent 2px) 0 0 / 337px 365px,
+        radial-gradient(circle, #ffbc6d, transparent 2px) 57px 81px / 278px 272px;
+    mask-image: linear-gradient(transparent 30%, #000 70%, transparent);
+    animation: embers 14s linear infinite;
+}
+@keyframes embers {
+    from {
+        transform: translate(-12px, 15%);
+        opacity: 0;
+    }
+    40%,
+    70% {
+        opacity: 0.85;
+    }
+    to {
+        transform: translate(15px, -14%);
+        opacity: 0;
+    }
+}
+@keyframes dawn {
+    from {
+        opacity: 0.25;
+        transform: scale(1.025);
+    }
+}
+.landing header,
+.landing nav,
+.heroActions,
+.showcase,
+.gallery,
+.gallery span {
+    display: flex;
+    align-items: center;
+}
+.landing header {
+    justify-content: space-between;
+    padding-top: clamp(1.25rem, 3.7vh, 3.25rem);
+}
+.landing .brand {
+    font-size: clamp(1.1rem, 2.1vw, 1.9rem);
+}
+.landing .brand img {
+    width: clamp(2.25rem, 3.6vw, 3.65rem);
+}
+.landing nav,
+.heroActions {
+    gap: 2rem;
+}
+.hero {
+    padding: clamp(3rem, 8vh, 8rem) 0;
+    animation: unveil 0.6s ease-out;
+}
+.hero .eyebrow {
+    letter-spacing: 0.28em;
+    font-size: clamp(0.72rem, 0.84vw, 0.9rem);
+}
+.hero .eyebrow::before,
+.story .eyebrow::before {
+    content: '';
+    width: 3.1rem;
+    height: 1px;
+    background: linear-gradient(90deg, #f7be5c29, var(--gold));
+}
+.hero .eyebrow svg {
+    fill: currentColor;
+    width: 0.93rem;
+}
+.hero h1 {
+    font-size: clamp(4.3rem, min(7.2vw, 12.3vh), 9.3rem);
+    line-height: 0.95;
+    letter-spacing: -0.047em;
+    margin: 0.28em 0;
+    color: #fff7e7;
+    text-shadow: 0 3px 24px #0c071b66;
+}
+.hero h1 em {
+    color: #ffda9f;
+    font-weight: 400;
+}
+.hero p {
+    font-size: clamp(1rem, 1.27vw, 1.3rem);
+    line-height: 1.7;
+    max-width: 26em;
+    color: #ede6f2;
+    text-shadow: 0 1px 5px #070319;
+}
+.heroActions {
+    margin-top: 2.35rem;
+}
+.heroActions button {
+    font-size: 1rem;
+}
+.heroActions .primary {
+    padding: 0.94rem 1.7rem;
+    gap: 1.8rem;
+    box-shadow:
+        inset 0 1px #fff2c9,
+        0 5px 26px #b578412f;
+}
+.heroActions .textBtn svg {
+    color: var(--gold);
+    transform: rotate(-20deg);
+}
+.showcase {
+    gap: 4vw;
+    padding: 1.65rem 0 clamp(1.6rem, 5vh, 3.9rem);
+    border-top: 1px solid #fdd38f4a;
+}
+.story {
+    flex: 1;
+    animation: unveil 0.46s ease-out;
+}
+.story .eyebrow {
+    letter-spacing: 0.14em;
+    font-size: 0.78rem;
+}
+.story p {
+    color: #d7d0e0;
+    max-width: 34em;
+    margin-top: 0.52rem;
+    line-height: 1.52;
+}
+.gallery {
+    gap: 0.88vw;
+    width: 66%;
+}
+.gallery button {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    flex: 1;
+    aspect-ratio: 1.48;
+    border: 1px solid #dac0e64d;
+    border-radius: 9px;
+    box-shadow: 0 5px 17px #080411b8;
+}
+.gallery i,
+.gallery span {
+    position: absolute;
+    inset: 0;
+}
+.gallery i {
+    transition: transform 0.42s;
+    z-index: -1;
+}
+.gallery span {
+    justify-content: center;
+    align-items: end;
+    gap: 0.43rem;
+    background: linear-gradient(transparent 28%, #090815e6);
+    padding-bottom: 0.73rem;
+    font-size: clamp(0.77rem, 1vw, 1.12rem);
+    font-weight: 720;
+    line-height: 1.45;
+    white-space: nowrap;
+}
+.gallery button:is(:hover, [aria-pressed='true']) {
+    border-color: var(--gold);
+    color: var(--pale);
+    transform: translateY(-3px);
+}
+.gallery button[aria-pressed='true'] {
+    outline: 1px solid #ffdfa0ab;
+    outline-offset: 3px;
+    box-shadow: 0 0 23px #d294432f;
+}
+.gallery button:hover i {
+    transform: scale(1.08);
+}
+.gallery svg {
+    color: var(--gold);
+}
+@media (max-width: 1150px) {
+    .gallery span svg {
+        display: none;
+    }
+    .gallery button {
+        aspect-ratio: 1.16;
+    }
+    .story p {
+        font-size: 0.91rem;
+    }
+    .landing {
+        padding-inline: 5vw;
+    }
+}
+@media (max-width: 870px) {
+    .showcase {
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: 1.2rem;
+    }
+    .gallery {
+        width: 100%;
+        gap: 1.45vw;
+    }
+    .gallery button {
+        aspect-ratio: 1.54;
+    }
+    .story p {
+        max-width: none;
+    }
+    .hero h1 {
+        font-size: 10vw;
+    }
+    .panorama:not(.art0) {
+        background-size: auto 200%;
+    }
+    .landing nav {
+        gap: 1rem;
+    }
+}
+@media (max-width: 630px) {
+    .landing .brand {
+        font-size: 1.05rem;
+        letter-spacing: 0.06em;
+    }
+    .landing nav button {
+        font-size: 0.8rem;
+    }
+    .landing nav .outline {
+        padding: 0.5rem 0.7rem;
+    }
+    .landing .outline svg {
+        display: none;
+    }
+    .landing header {
+        padding-top: 0.75rem;
+    }
+    .panorama {
+        height: 85svh;
+        min-height: 520px;
+        background-position-y: top;
+    }
+    .panorama.art0 {
+        background-position: 79% top;
+    }
+    .panorama:is(.art3, .art4) {
+        background-position-y: bottom;
+    }
+    .panorama::after {
+        background: linear-gradient(#08061899, transparent 20%, #0a081945 35%, #0b0915da 70%, #0b0915);
+    }
+    .hero {
+        padding: clamp(9rem, 23vh, 18rem) 0 2rem;
+    }
+    .hero h1 {
+        font-size: 13.5vw;
+        line-height: 0.99;
+        margin: 0.38em 0;
+    }
+    .hero p {
+        font-size: 1rem;
+    }
+    .heroActions {
+        gap: 1.3rem;
+        margin-top: 1.45rem;
+    }
+    .heroActions button {
+        font-size: 0.91rem;
+    }
+    .heroActions .primary {
+        padding: 0.85rem 1.06rem;
+        gap: 0.65rem;
+    }
+    .showcase {
+        padding: 1.2rem 0;
+        gap: 0.85rem;
+    }
+    .gallery {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 2vw;
+    }
+    .gallery button {
+        aspect-ratio: 0.76;
+    }
+    .gallery span {
+        font-size: 0;
+        gap: 0;
+        padding-bottom: 0.6rem;
+    }
+    .gallery span svg {
+        display: block;
+        width: 1.36rem;
+        height: 1.36rem;
+        filter: drop-shadow(0 2px 2px #090818);
+    }
+    .gallery button[aria-pressed='true'] {
+        outline-offset: 2px;
+    }
+    .story p {
+        min-height: 3em;
+    }
+}
+@media (max-width: 375px) {
+    .landing header .brand {
+        font-size: 0.92rem;
+    }
+    .landing nav {
+        gap: 0.6rem;
+    }
+    .heroActions {
+        gap: 0.8rem;
+    }
+    .heroActions button {
+        font-size: 0.84rem;
+    }
+    .heroActions .primary {
+        padding: 0.8rem;
+    }
+}
+.landing nav .textBtn {
+    text-shadow:
+        0 1px 4px #090514,
+        0 0 12px #0c091e;
+}
+@media (min-width: 871px) and (max-height: 800px) {
+    .hero {
+        padding-block: 5vh;
+    }
+}

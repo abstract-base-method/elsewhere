@@ -1,6 +1,16 @@
 // Only public illustration and font requests are eligible. Game data always goes to Laravel.
-const version = 'elsewhere-art-v1';
-const illustrations = new Set(['/threshold.webp', '/worlds.webp', '/miniatures.webp', '/mark.svg']);
+const version = 'elsewhere-art-v2';
+const illustrations = new Set([
+    '/threshold.webp',
+    '/worlds.webp',
+    '/miniatures.webp',
+    '/horizon.webp',
+    '/props.webp',
+    '/terrain.webp',
+    '/mist.webp',
+    '/voyagers.webp',
+    '/mark.svg',
+]);
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(

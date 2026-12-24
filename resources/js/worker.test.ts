@@ -18,7 +18,8 @@ it('the installation cache bypasses all private requests and remote assets', () 
         });
         return handled;
     }
-    expect(intercepted('/threshold.webp', 'image')).toBe(true);
+    for (const asset of ['threshold', 'horizon', 'props', 'terrain', 'mist', 'voyagers'])
+        expect(intercepted('/' + asset + '.webp', 'image')).toBe(true);
     expect(intercepted('/build/assets/body-font.woff2', 'font')).toBe(true);
     for (const path of [
         '/guide',
