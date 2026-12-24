@@ -33,3 +33,7 @@ Craft, research, travel and rest cost supplies up front. Training charges on com
 ## Challenge a resident
 
 A nearby resident marked for combat has a `Challenge` action in `World`. It opens a local turn queue. Other travelers can join from an adjacent tile. Defeating a resident removes them for every party, and witnesses can spread word of the fight. Check local stories for failed objectives or new ways to finish them.
+
+## Find the way back
+
+Some worlds use named passages. Stand on a linked camp or exit and open `Travel`. Available destinations show the passage name. Taking the return journey brings you back to the same landmark. If a destination is unavailable, look for another exit.

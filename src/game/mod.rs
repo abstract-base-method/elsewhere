@@ -1,4 +1,6 @@
 mod actions;
+mod adventure;
+pub use adventure::*;
 mod build;
 mod roster;
 pub use build::*;
@@ -265,16 +267,18 @@ impl World {
             .collect();
         let combat = self.fight(id).map(|n| {
             let f = &self.fights[n];
+            let enemy = bp.settings.adventure.adversary(f.region, f.at);
             json!({
                 "at": f.at, "hp": f.enemy_hp, "turn": f.queue.front() == Some(&id),
-                "remaining": f.deadline.saturating_sub(now), "enemy": f.resident.map_or(&bp.enemy,|i|&bp.settings.living.residents[i].name)
+                "remaining": f.deadline.saturating_sub(now), "enemy": f.resident.map_or(enemy.map_or(&bp.enemy,|e|&e.name),|i|&bp.settings.living.residents[i].name),
+                "attack":enemy.map(|e|&e.attack), "abilities":bp.settings.adventure.available(a,bp)
             })
         });
         let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
         let mut view = json!({
             "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level_with(bp),  "cells": cells,
             "tactics":bp.settings.tactics.player_controls(),"heights":sight.iter().enumerate().map(|(i,seen)|if *seen {map.height(i)} else {0}).collect::<Vec<_>>(),
-            "sight": sight, "routes": routes, "visited": a.memory.keys().collect::<Vec<_>>(), "combat": combat, "time": self.time,
+            "sight": sight, "routes": routes,"departures":bp.settings.adventure.departures(a), "visited": a.memory.keys().collect::<Vec<_>>(), "combat": combat, "time": self.time,
             "life": self.life_view(id,a,bp,&sight),
             "weather": self.weather(bp), "quest": bp.objective, "completed": self.completed,
             "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,

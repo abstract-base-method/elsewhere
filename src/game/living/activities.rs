@@ -65,6 +65,7 @@ impl World {
         }
         let tile = self.regions[a.region].tiles[a.at];
         if let Task::Travel(region) = task {
+            bp.arrival(a.region, a.at, region)?;
             if region >= self.regions.len() || !matches!(tile, Tile::Camp | Tile::Exit) || !a.personal.work.is_empty() {
                 return Err("Travel alone from a camp or exit after finishing other work.");
             }
@@ -117,9 +118,13 @@ impl World {
                 }
             }
             Task::Travel(next) => {
+                let Ok(landing) = bp.arrival(a.region, a.at, next) else {
+                    a.note("You left the departure point.");
+                    return;
+                };
                 self.regions[next].discover(bp.seed.wrapping_add(next as u32));
                 a.region = next;
-                a.at = START;
+                a.at = landing;
                 a.follow = None;
                 a.note(format!("Arrived in {}.", self.regions[next].name));
                 self.observe(id, bp);

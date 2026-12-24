@@ -374,6 +374,9 @@ impl Change {
                 format!("direct resident {resident} to {duty:?} · faction {faction}")
             }
             Change::Spawn { region, at, tile } => {
+                if g.blueprint.settings.adventure.entrance(region, at) {
+                    return Err(laravel::abort_with(422, "A named passage uses this tile."));
+                }
                 valid(g.world.place(region, at, tile))?;
                 g.persist().await?;
                 format!("place {tile:?} at {region}/{at}")

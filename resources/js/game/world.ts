@@ -1,3 +1,4 @@
+import { encounters, blankAdventure, type Adventure } from './adventure';
 import { characterRules, type RosterRules } from './characters';
 import { society, type Living } from './living';
 import { campaign, type Chapter } from './Chapters';
@@ -71,6 +72,7 @@ export const defaultDice: DiceRules = {
     hide_numbers: false,
 };
 export interface Settings {
+    adventure?: Adventure;
     tactics?: import('./Tactics').Tactics;
     living?: Living;
     dice: DiceRules;
@@ -239,7 +241,12 @@ export function preset(theme: number, seed: number, blank = false): Blueprint {
         seed,
         regions,
         roster: characterRules(theme, story.classes, blank),
-        settings: { ...settings, living: society(blank ? undefined : theme), ...(blank ? {} : options) },
+        settings: {
+            ...settings,
+            living: society(blank ? undefined : theme),
+            ...(blank ? {} : options),
+            adventure: blank ? blankAdventure() : encounters(theme),
+        },
         ...story,
         ...(blank ? { intro: '', guide: '', enemy: 'Guardian', objective: '', classes: ['Explorer'] } : {}),
         chapters: blank ? [] : campaign(theme, story.objective, story.guide),

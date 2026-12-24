@@ -16,6 +16,7 @@ pub enum Action {
     Party { leader: Option<Id> },
     Follow { leader: Option<Id> },
     Strike,
+    Ability { index: usize },
     Defend,
     Flee,
     Assist { target: Id },
@@ -70,6 +71,7 @@ impl World {
             && !matches!(
                 action,
                 Action::Strike
+                    | Action::Ability { .. }
                     | Action::Defend
                     | Action::Flee
                     | Action::Tactic {
@@ -342,10 +344,11 @@ impl World {
                     ally.build.fallen = false;
                 }
             }
-            Action::Strike | Action::Defend | Action::Flee => {
+            Action::Strike | Action::Ability { .. } | Action::Defend | Action::Flee => {
                 let index = fighting.ok_or("No active encounter.")?;
                 let f = &mut self.fights[index];
                 let fight_at = f.at;
+                let enemy = s.adventure.adversary(f.region, f.at);
                 if f.queue[0] != id {
                     return Err("Wait for your turn.");
                 }
@@ -355,9 +358,16 @@ impl World {
                     a.note("Retreated to camp.");
                     a.supplies = a.supplies.saturating_sub(1);
                 } else {
-                    if matches!(action, Action::Strike) {
-                        let pass = a.test_skill(Skill::Force, 0, bp);
-                        let damage = if pass { 6 } else { 2 };
+                    let mut shield = 0;
+                    let attacking = !matches!(action, Action::Defend);
+                    if attacking {
+                        let (damage, guard) = if let Action::Ability { index } = action {
+                            a.ability(index, bp)?
+                        } else {
+                            let pass = a.test_skill(Skill::Force, 0, bp);
+                            (if pass { 6 } else { 2 }, 0)
+                        };
+                        shield = guard;
                         f.enemy_hp = f.enemy_hp.saturating_sub(damage);
                         a.note(format!("You dealt {damage} damage."));
                     } else {
@@ -368,19 +378,17 @@ impl World {
                         let won = self.fights.remove(index);
                         if let Some(resident) = won.resident {
                             self.set_removed(bp, resident, true)?;
-                        } else if self.regions[region].tiles[won.at] == Tile::Guard {
+                        } else if matches!(self.regions[region].tiles[won.at], Tile::Guard | Tile::Gate) {
                             self.regions[region].tiles[won.at] = Tile::Floor
                         }
                         for uid in won.queue {
                             let b = self.actors.get_mut(&uid).unwrap();
-                            b.earn(bp.roster.victory_xp, s);
-                            b.note("Victory!");
+                            b.victory(enemy, bp);
                             self.trigger_encounter(uid, bp, Trigger::Defeat, won.resident);
                         }
                     } else {
                         f.queue.rotate_left(1);
-                        if matches!(action, Action::Strike) {
-                            a.hp = a.hp.saturating_sub(3);
+                        if attacking && a.retaliate(enemy, shield, self.time) {
                             self.trigger(id, bp, Trigger::Wound)
                         }
                     }
@@ -402,6 +410,7 @@ impl World {
         let a = self.actors.get_mut(&id).unwrap();
         let region = a.region;
         a.stance.hidden = false;
+        let enemy = bp.settings.adventure.adversary(region, at);
         if self
             .fights
             .iter()
@@ -410,7 +419,9 @@ impl World {
             return Err("Choose the active encounter.");
         }
         a.interrupt_work(&bp.settings.living, true);
-        let opponent = resident.map_or(&bp.enemy, |i| &bp.settings.living.residents[i].name);
+        let opponent = resident.map_or(enemy.map_or(&bp.enemy, |e| &e.name), |i| {
+            &bp.settings.living.residents[i].name
+        });
         a.note(format!("Encounter · {opponent}"));
         a.follow = None;
         if let Some(f) = self.fights.iter_mut().find(|f| f.at == at && f.region == region) {
@@ -420,7 +431,7 @@ impl World {
                 resident,
                 region,
                 at,
-                enemy_hp: 12,
+                enemy_hp: enemy.map_or(12, |e| e.health),
                 queue: VecDeque::from([id]),
                 deadline: now + u64::from(bp.settings.turn_seconds) * 1000,
             });
