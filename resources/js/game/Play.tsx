@@ -1,3 +1,4 @@
+import { Prompt } from './Story';
 import { useArt } from './Art';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Echo from 'laravel-echo';
@@ -197,7 +198,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         window.addEventListener('keydown', press);
         return () => window.removeEventListener('keydown', press);
     });
-    const tabs = ['Journal', 'Party', 'Travel', 'Dice'];
+    const tabs = ['Journal', 'Party', 'Travel', 'Dice', 'AI'];
     function speak(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         const text = (new FormData(e.currentTarget).get('say') as string).trim();
@@ -388,6 +389,30 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                             </button>
                         ))}
                     </div>
+                    {tab === 'AI' && (
+                        <>
+                            <Prompt purpose="Personal" game={game} />
+                            <Prompt
+                                purpose="Interpret"
+                                game={game}
+                                accept={(result) => {
+                                    const word = result.trim().toLowerCase();
+                                    const step: Record<string, number> = {
+                                        north: -width,
+                                        south: width,
+                                        west: -1,
+                                        east: 1,
+                                    };
+                                    const command = (['Rest', 'Treat', 'Defend', 'Strike', 'Flee'] as const).find(
+                                        (cmd) => cmd.toLowerCase() === word,
+                                    );
+                                    if (Object.hasOwn(step, word)) void walk(actor.at + step[word], true);
+                                    else if (command) void act({ kind: command });
+                                    else fail('No matching action. Use the map controls.');
+                                }}
+                            />
+                        </>
+                    )}
                     {tab === 'Journal' && (
                         <>
                             <div className="log">
