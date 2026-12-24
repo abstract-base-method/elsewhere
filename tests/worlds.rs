@@ -66,6 +66,60 @@ async fn private_game_checks_access_and_replays(app: Application) -> laravel::Re
             .await?,
         Some(2)
     );
+    let moderator = create!(User {
+        name: "Pine",
+        email: "pine@example.org",
+        password: "test password",
+        role: Role::Moderator
+    })
+    .await?;
+    app.get("/reports").acting_as(&player).await.assert_status(403);
+    app.post(&cmd)
+        .acting_as(&owner)
+        .json(json!({"nonce":"enter-owner-code","epoch":1,"action":{"character":"Robin","class":0}}))
+        .await
+        .assert_ok();
+    let reports = format!("{url}/reports");
+    app.post(&reports)
+        .acting_as(&owner)
+        .json(json!({"target":moderator.id,"detail":"Unseen traveler"}))
+        .await
+        .assert_not_found();
+    app.post(&reports)
+        .acting_as(&owner)
+        .json(json!({"target":player.id,"detail":"Repeated messages"}))
+        .await
+        .assert_ok();
+    app.get("/reports")
+        .acting_as(&moderator)
+        .await
+        .assert_ok()
+        .assert_see("Repeated messages")
+        .assert_dont_see("Violet")
+        .assert_dont_see("blueprint");
+    app.get(&url).acting_as(&moderator).await.assert_not_found();
+    let ticket = laravel::db::query!("SELECT id FROM reports")
+        .scalar::<u64>()
+        .await?
+        .unwrap();
+    let decision = json!({"decision":"Mute","reason":"Verified by a moderator"});
+    app.post(format!("/reports/{ticket}"))
+        .acting_as(&moderator)
+        .json(decision.clone())
+        .await
+        .assert_ok();
+    app.post(format!("/reports/{ticket}"))
+        .acting_as(&moderator)
+        .json(decision)
+        .await
+        .assert_not_found();
+    app.post(&cmd)
+        .acting_as(&player)
+        .json(
+            json!({"nonce":"message-attempt-01","epoch":1,"action":{"kind":"Speak","channel":"Local","text":"Hello"}}),
+        )
+        .await
+        .assert_status(403);
     app.post(format!("{url}/controls"))
         .acting_as(&owner)
         .json(json!({"change":{"kind":"Seat","player":player.id,"status":"blocked"}}))

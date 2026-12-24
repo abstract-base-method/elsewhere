@@ -42,6 +42,9 @@ pub async fn show(user: Authenticated<User>) -> laravel::Result<Page> {
     {
         chapters.push(chapter!("direction"));
     }
+    if matches!(user.role, Role::Moderator | Role::Admin) {
+        chapters.push(chapter!("moderation"));
+    }
     if user.role == Role::Admin {
         chapters.push(chapter!("administration"));
     }
