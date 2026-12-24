@@ -1,4 +1,5 @@
 import type { Available, Departure } from './adventure';
+import { parseCommand } from './commands';
 import { CharacterEntry, Advancement, Roster } from './Roster';
 import type { CharacterAction, Build, RosterFrame } from './characters';
 import { Society, type Life, type Order } from './Society';
@@ -301,16 +302,22 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         return () => window.removeEventListener('keydown', press);
     });
     const tabs = ['Journal', 'World', 'Party', 'Travel', 'Dice', 'Sheet', 'Roster', 'AI'];
+    function issue(input: string) {
+        const command = view && frame && parseCommand(input, view, frame.focus);
+        if (!command) {
+            fail('No matching action or visible target. Check the command list.');
+            return false;
+        }
+        walking.current++;
+        if (command.kind === 'Move') void walk(command.to, true);
+        else void act(command);
+        return true;
+    }
     function speak(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         const text = (new FormData(e.currentTarget).get('say') as string).trim();
-        const dice = text.match(/^\/roll (\d+)d(\d+)$/i);
-        if (dice) void act({ kind: 'Roll', count: Number(dice[1]), faces: Number(dice[2]), share: true });
-        else if (text === '/rest') void act({ kind: 'Rest' });
-        else if (text === '/treat') void act({ kind: 'Treat' });
-        else if (text.startsWith('/')) {
-            fail('Commands: /roll 2d6, /rest, /treat');
-            return;
+        if (text.startsWith('/')) {
+            if (!issue(text)) return;
         } else
             void act({
                 kind: 'Speak',
@@ -562,23 +569,11 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                                 />
                             )}
                             <Prompt
+                                key={[frame.focus, frame.epoch, actor.region, actor.at].join('-')}
                                 purpose="Interpret"
                                 game={game}
-                                accept={(result) => {
-                                    const word = result.trim().toLowerCase();
-                                    const step: Record<string, number> = {
-                                        north: -width,
-                                        south: width,
-                                        west: -1,
-                                        east: 1,
-                                    };
-                                    const command = (['Rest', 'Treat', 'Defend', 'Strike', 'Flee'] as const).find(
-                                        (cmd) => cmd.toLowerCase() === word,
-                                    );
-                                    if (Object.hasOwn(step, word)) void walk(actor.at + step[word], true);
-                                    else if (command) void act({ kind: command });
-                                    else fail('No matching action. Use the map controls.');
-                                }}
+                                canAccept={(text) => parseCommand(text, view, frame.focus) !== null}
+                                accept={issue}
                             />
                         </>
                     )}
@@ -599,6 +594,17 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                                     <p key={i}>{entry}</p>
                                 ))}
                             </div>
+                            <details>
+                                <summary>Journal commands</summary>
+                                <p>/north · /south · /east · /west · /inspect 3,7 · /interact east · /travel 2</p>
+                                <p>
+                                    /party create · /party join NAME · /party leave · /follow · /unfollow · /revive NAME
+                                </p>
+                                <p>/rest · /treat · /train insight · /strike · /defend · /flee · /roll 2d6</p>
+                                <p>
+                                    Columns, rows and destinations start at one. Use exact names for nearby travelers.
+                                </p>
+                            </details>
                             <form className="stack" onSubmit={speak}>
                                 <select aria-label="Audience" value={dest} onChange={(e) => address(e.target.value)}>
                                     {!view.life.allow_local && (

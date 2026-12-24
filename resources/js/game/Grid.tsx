@@ -1,3 +1,4 @@
+import { figures, position as spritePosition } from './builtins';
 import {
     Trees,
     Flame,
@@ -26,27 +27,8 @@ const icons = {
     Water: null,
 };
 import type { Art } from './Art';
-const figures = [
-    'Wall',
-    'Grove',
-    'Camp',
-    'Gate',
-    'Guard',
-    'Cache',
-    'Guide',
-    'Beacon',
-    'Ruin',
-    'Exit',
-    'Hero',
-    'Friend',
-];
 function sprite(index: number) {
-    return (
-        <i
-            className="figure"
-            style={{ backgroundPosition: ((index % 4) * 100) / 3 + '% ' + Math.floor(index / 4) * 50 + '%' }}
-        />
-    );
+    return <i className="figure" style={{ backgroundPosition: spritePosition(index) }} />;
 }
 interface GridProps {
     art?: Art[];

@@ -1,3 +1,5 @@
+import { MixPanel } from './MixPanel';
+import { readBlueprint } from './mixing';
 import { TerrainTools } from './Drafts';
 import { AdventureEditor } from './AdventureEditor';
 import { CharacterEditor } from './CharacterEditor';
@@ -93,6 +95,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
             <div className="bar">
                 {[
                     'Setting',
+                    'Mix',
                     'Map',
                     'Chapters',
                     'Encounters',
@@ -108,6 +111,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                 ))}
             </div>
             {error && <p role="alert">{error}</p>}
+            {page === 'Mix' && <MixPanel current={bp} apply={load} />}
             {page === 'Characters' && <CharacterEditor bp={bp} change={change} />}
             {page === 'Setting' && (
                 <>
@@ -145,10 +149,11 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                                     const file = e.target.files?.[0];
                                     if (!file) return;
                                     try {
-                                        if (file.size > 150000) throw Error();
-                                        const blueprint: unknown = JSON.parse(await file.text());
-                                        const draft = await request<Blueprint>('/blueprints', { blueprint });
-                                        load(draft);
+                                        load(
+                                            await readBlueprint(file, (blueprint) =>
+                                                request<Blueprint>('/blueprints', { blueprint }),
+                                            ),
+                                        );
                                     } catch {
                                         fail('Choose a valid Elsewhere world file.');
                                     }

@@ -205,10 +205,13 @@ pub async fn generate(
             let actor = g.world.actors.get(&actor_id).ok_or_else(|| laravel::abort(409))?;
             let task = match purpose {
                 Purpose::Interpret => concat!(
-                    "Translate this move to exactly one word from north, south, east, west, rest, ",
-                    "treat, defend, strike, flee, unknown. No punctuation."
-                )
-                .into(),
+                    "Translate the request to one exact journal command. Return one line only. ",
+                    "Use north, south, east, west, rest, treat, defend, strike, flee, follow, unfollow, ",
+                    "party create, party leave, party join NAME, revive NAME, inspect TARGET, interact TARGET, ",
+                    "travel REGION, roll NdM or train SKILL. TARGET is here, a compass direction or column,row. ",
+                    "SKILL is force, finesse or insight. Use only names, region numbers, coordinates or dice ",
+                    "specified by the requester. Never invent targets. Return unknown for ambiguous or multiple actions."
+                ).to_string(),
                 Purpose::Discovery => {
                     let scene = valid(g.world.discovery_scene(actor_id, &g.blueprint, subject()?))?;
                     format!(

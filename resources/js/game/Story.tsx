@@ -101,6 +101,7 @@ export function Prompt({
     draft,
     subject,
     suggest,
+    canAccept,
 }: {
     purpose: Purpose;
     game?: number;
@@ -108,6 +109,7 @@ export function Prompt({
     subject?: number;
     suggest?: (duty: Duty, line: string) => void;
     accept?: (text: string) => void;
+    canAccept?: (text: string) => boolean;
 }) {
     const [text, set] = useState(''),
         [duty, setDuty] = useState<Duty>(),
@@ -179,17 +181,21 @@ export function Prompt({
                                 Copy into direction
                             </button>
                         )}
-                        {accept && (
-                            <button
-                                type="button"
-                                className="primary"
-                                onClick={() => {
-                                    accept(text);
-                                    set('');
-                                }}
-                            >
-                                Use suggestion
-                            </button>
+                        {canAccept && !canAccept(text) ? (
+                            <p role="status">No valid action for your current position.</p>
+                        ) : (
+                            accept && (
+                                <button
+                                    type="button"
+                                    className="primary"
+                                    onClick={() => {
+                                        accept(text);
+                                        set('');
+                                    }}
+                                >
+                                    Use suggestion
+                                </button>
+                            )
                         )}
                     </>
                 )}
