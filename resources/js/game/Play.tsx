@@ -94,6 +94,7 @@ type Frame = RosterFrame & {
 type Action =
     | { kind: 'Tactic'; order: Tactic }
     | CharacterAction
+    | { kind: 'Challenge'; resident: number }
     | { kind: 'Living'; order: Order }
     | Cast
     | { kind: 'Resolve'; choice: number }
@@ -563,6 +564,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                     {tab === 'World' && (
                         <Society
                             life={view.life}
+                            challenge={(resident) => void act({ kind: 'Challenge', resident })}
                             camp={view.cells[actor.at] === 'Camp'}
                             game={game}
                             send={(order) => void act({ kind: 'Living', order })}

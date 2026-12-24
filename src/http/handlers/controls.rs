@@ -56,6 +56,7 @@ pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel
             .collect::<Vec<_>>()
     });
     Ok(Json(json!({
+        "removed":powers.intervene.then(||g.world.removed_residents()),
         "residents":powers.intervene.then(||g.blueprint.settings.living.residents.iter().map(|r|json!({"name":r.name,"region":r.region,"faction":r.faction})).collect::<Vec<_>>()),
         "assignments":owner.then_some(&g.world.roster.assignments),
         "owner":owner, "ownerId":g.owner, "question":manage.then_some(g.question.as_ref()), "powers":powers, "members":members, "saves":saves, "paused":g.world.paused,
@@ -136,6 +137,10 @@ enum Change {
     Aid {
         player: u64,
     },
+    Presence {
+        resident: usize,
+        removed: bool,
+    },
     Direct {
         resident: usize,
         duty: crate::game::Directive,
@@ -190,7 +195,11 @@ impl Change {
             Change::Restore { .. } => powers.recover,
             Change::Tell { .. } => powers.narrate,
             Change::Spawn { .. } => powers.build,
-            Change::Direct { .. } | Change::Pause | Change::Aid { .. } | Change::Relocate { .. } => powers.intervene,
+            Change::Presence { .. }
+            | Change::Direct { .. }
+            | Change::Pause
+            | Change::Aid { .. }
+            | Change::Relocate { .. } => powers.intervene,
         };
         if authorized { Ok(()) } else { Err(laravel::abort(403)) }
     }
@@ -342,6 +351,11 @@ impl Change {
                 g.world.observe(player, &g.blueprint);
                 g.persist().await?;
                 format!("move {player} to {region}/{at}")
+            }
+            Change::Presence { resident, removed } => {
+                valid(g.world.set_removed(&g.blueprint, resident, removed))?;
+                g.persist().await?;
+                format!("resident {resident} removed {removed}")
             }
             Change::Direct {
                 resident,

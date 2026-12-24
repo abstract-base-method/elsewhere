@@ -28,6 +28,9 @@ it('seeds connected residents and local stories without sharing editor state', (
         expect(living.residents[0].faction).toBe(living.residents[1].faction);
         expect(living.errands.some((e) => e.shared)).toBe(true);
         expect(living.errands.some((e) => !e.shared)).toBe(true);
+        expect(living.calendar[0].repeat).toBe('Weekly');
+        const dependency = living.errands.find((e) => e.loss)?.loss;
+        expect(living.residents[dependency!.resident].hostile).toBe(true);
         living.residents.pop();
         expect(living.residents).not.toEqual(second.settings.living?.residents);
         expect(preset(i, 1, true).settings.living?.residents).toEqual([]);

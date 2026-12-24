@@ -27,6 +27,7 @@ pub enum Action {
     Learn { talent: usize },
     Consume { slot: usize },
     Living { order: Order },
+    Challenge { resident: usize },
 }
 #[derive(Deserialize, Debug)]
 pub enum Channel {
@@ -108,6 +109,10 @@ impl World {
                 a.unlock(talent, bp)?;
             }
             Action::Consume { slot } => a.consume(slot, bp)?,
+            Action::Challenge { resident } => {
+                let at = self.hostile_at(id, bp, resident)?;
+                return self.engage(id, at, now, bp, Some(resident));
+            }
             Action::Move { to } => {
                 if !adjacent(pos, to) || map.tiles[to].solid() {
                     return Err("That step is blocked.");
@@ -167,7 +172,7 @@ impl World {
                     return Err("Move next to it first.");
                 }
                 if self.fights.iter().any(|f| f.at == at && f.region == region) {
-                    return self.engage(id, at, now, bp);
+                    return self.engage(id, at, now, bp, None);
                 }
                 let tile = map.tiles[at];
                 let change = match tile {
@@ -189,12 +194,12 @@ impl World {
                         a.ready = now + 1000;
                         if !pass {
                             a.note("The lock resists. A sentry responds!");
-                            return self.engage(id, at, now, bp);
+                            return self.engage(id, at, now, bp, None);
                         }
                         a.note("The gate swings open.");
                         Trigger::Open
                     }
-                    Tile::Guard => return self.engage(id, at, now, bp),
+                    Tile::Guard => return self.engage(id, at, now, bp, None),
                     Tile::Beacon => {
                         if !bp.chapters.is_empty() && region >= bp.chapters.len() {
                             return Err("This beacon has no active chapter.");
@@ -361,14 +366,16 @@ impl World {
                     }
                     if f.enemy_hp == 0 {
                         let won = self.fights.remove(index);
-                        if self.regions[region].tiles[won.at] == Tile::Guard {
+                        if let Some(resident) = won.resident {
+                            self.set_removed(bp, resident, true)?;
+                        } else if self.regions[region].tiles[won.at] == Tile::Guard {
                             self.regions[region].tiles[won.at] = Tile::Floor
                         }
                         for uid in won.queue {
                             let b = self.actors.get_mut(&uid).unwrap();
                             b.earn(bp.roster.victory_xp, s);
                             b.note("Victory!");
-                            self.trigger(uid, bp, Trigger::Defeat);
+                            self.trigger_encounter(uid, bp, Trigger::Defeat, won.resident);
                         }
                     } else {
                         f.queue.rotate_left(1);
@@ -391,17 +398,26 @@ impl World {
         self.observe(id, bp);
         Ok(())
     }
-    fn engage(&mut self, id: Id, at: usize, now: u64, bp: &Blueprint) -> Outcome {
+    fn engage(&mut self, id: Id, at: usize, now: u64, bp: &Blueprint, resident: Option<usize>) -> Outcome {
         let a = self.actors.get_mut(&id).unwrap();
         let region = a.region;
         a.stance.hidden = false;
+        if self
+            .fights
+            .iter()
+            .any(|f| f.at == at && f.region == region && f.resident != resident)
+        {
+            return Err("Choose the active encounter.");
+        }
         a.interrupt_work(&bp.settings.living, true);
-        a.note(format!("Encounter · {}", bp.enemy));
+        let opponent = resident.map_or(&bp.enemy, |i| &bp.settings.living.residents[i].name);
+        a.note(format!("Encounter · {opponent}"));
         a.follow = None;
         if let Some(f) = self.fights.iter_mut().find(|f| f.at == at && f.region == region) {
             f.queue.push_back(id)
         } else {
             self.fights.push(Fight {
+                resident,
                 region,
                 at,
                 enemy_hp: 12,

@@ -21,6 +21,8 @@ pub struct Resident {
     pub important: bool,
     #[serde(default)]
     pub dialogue: bool,
+    #[serde(default)]
+    pub hostile: bool,
     pub sight: u8,
 }
 
@@ -48,6 +50,10 @@ pub enum Directive {
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub(super) struct Mind {
+    #[serde(default)]
+    removed: bool,
+    #[serde(default)]
+    fallen: bool,
     at: usize,
     last: u64,
     last_meal: u64,
@@ -160,7 +166,11 @@ impl World {
         for a in self.actors.values().filter(|a| a.online(self.last_tick)) {
             occupied[a.region] = true;
         }
-        for (mind, resident) in self.ecology.minds.iter_mut().zip(&l.residents) {
+        for (i, (mind, resident)) in self.ecology.minds.iter_mut().zip(&l.residents).enumerate() {
+            if mind.removed || self.fights.iter().any(|f| f.resident == Some(i)) {
+                mind.last = self.time;
+                continue;
+            }
             let area = resident.region;
             let nearby = occupied.get(area + 1) == Some(&true) || (area > 0 && occupied[area - 1]);
             let period = if occupied[area] || resident.important || l.priorities.contains(&area) {
@@ -194,14 +204,77 @@ impl World {
         }
     }
 
-    pub(in crate::game) fn resident_points(&self, bp: &Blueprint) -> Vec<(usize, usize)> {
+    pub(in crate::game) fn resident_points(&self, bp: &Blueprint) -> Vec<Option<(usize, usize)>> {
         self.ecology
             .minds
             .iter()
             .zip(&bp.settings.living.residents)
-            .map(|(m, r)| (r.region, m.at))
+            .map(|(m, r)| (!m.removed).then_some((r.region, m.at)))
             .collect()
     }
+    pub fn removed_residents(&self) -> Vec<usize> {
+        self.ecology
+            .minds
+            .iter()
+            .enumerate()
+            .filter_map(|(i, m)| m.removed.then_some(i))
+            .collect()
+    }
+
+    pub(super) fn quest_loss<'a>(&self, e: &'a Errand) -> Option<&'a Loss> {
+        e.loss
+            .as_ref()
+            .filter(|loss| self.ecology.minds.get(loss.resident).is_some_and(|m| m.fallen))
+    }
+
+    pub fn set_removed(&mut self, bp: &Blueprint, resident: usize, removed: bool) -> Outcome {
+        if self.fights.iter().any(|f| f.resident == Some(resident)) {
+            return Err("Finish the encounter before changing that resident.");
+        }
+        let mind = self.ecology.minds.get_mut(resident).ok_or("Unknown resident.")?;
+        mind.removed = removed;
+        mind.last = self.time;
+        if !removed || mind.fallen {
+            return Ok(());
+        }
+        mind.fallen = true;
+        for (i, e) in bp.settings.living.errands.iter().enumerate() {
+            let Some(loss) = e.loss.as_ref().filter(|l| l.resident == resident) else {
+                continue;
+            };
+            if !self.available(e) {
+                continue;
+            }
+            for actor in self.actors.values_mut().filter(|a| a.memory.contains_key(&e.region)) {
+                let state = if e.shared {
+                    &self.ecology.progress
+                } else {
+                    &actor.personal.progress
+                };
+                if state.get(&i) != Some(&2) {
+                    actor.note(format!("{} · {}", e.title, loss.outcome));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(in crate::game) fn hostile_at(&self, id: Id, bp: &Blueprint, index: usize) -> Outcome<usize> {
+        let a = &self.actors[&id];
+        let r = bp.settings.living.residents.get(index).ok_or("No opponent here.")?;
+        let mind = self.ecology.minds.get(index).ok_or("No opponent here.")?;
+        if !r.hostile
+            || mind.removed
+            || r.region != a.region
+            || distance(a.at, mind.at) > 1
+            || self.regions[r.region].tiles[mind.at].solid()
+            || !self.visible(id, bp)[mind.at]
+        {
+            return Err("No opponent here.");
+        }
+        Ok(mind.at)
+    }
+
     pub fn direct(&mut self, resident: usize, duty: Directive, line: Option<String>) -> Outcome {
         let mind = self.ecology.minds.get_mut(resident).ok_or("Unknown resident.")?;
         if line.as_ref().is_some_and(|s| s.len() > 240) {
@@ -218,7 +291,9 @@ impl World {
         let l = &bp.settings.living;
         let r = l.residents.get(index).ok_or("No contact here.")?;
         let mind = self.ecology.minds.get(index).ok_or("No contact here.")?;
-        if !r.dialogue
+        if mind.removed
+            || self.fights.iter().any(|f| f.resident == Some(index))
+            || !r.dialogue
             || a.hp == 0
             || self.fight(id).is_some()
             || r.region != a.region
@@ -262,12 +337,16 @@ impl World {
             .zip(&l.residents)
             .enumerate()
             .filter_map(|(i, (mind, r))| {
-                if a.region != r.region || !sight[mind.at] || self.regions[r.region].tiles[mind.at].solid() {
+                if mind.removed
+                    || a.region != r.region
+                    || !sight[mind.at]
+                    || self.regions[r.region].tiles[mind.at].solid()
+                {
                     return None;
                 }
                 let bond = a.personal.bonds.get(&i);
                 Some(json!({"id":i,"name":r.name,"faction":r.faction,"at":mind.at,
-                "dialogue":r.dialogue,"close":distance(a.at,mind.at)<=1,"hungry":mind.hungry,
+                "hostile":r.hostile,"dialogue":r.dialogue,"close":distance(a.at,mind.at)<=1,"hungry":mind.hungry,
                 "trust":bond.map(|b|b.trust),"fear":bond.map(|b|b.fear),"visits":bond.map(|b|b.visits)}))
             })
             .collect()
@@ -283,7 +362,8 @@ impl World {
         let a = self.actors.get_mut(&id).unwrap();
         let mut seen = vec![];
         for (i, (mind, r)) in self.ecology.minds.iter().zip(&l.residents).enumerate() {
-            if r.region != region
+            if mind.removed
+                || r.region != region
                 || self.regions[region].tiles[mind.at].solid()
                 || !self.regions[region].sees(mind.at, a.at, usize::from(r.sight))
             {
@@ -324,9 +404,16 @@ impl World {
     pub(super) fn converse(&mut self, id: Id, bp: &Blueprint, index: usize, gift: bool) -> Outcome {
         let l = &bp.settings.living;
         let r = l.residents.get(index).ok_or("No contact here.")?;
+        let sight = self.visible(id, bp);
         let mind = self.ecology.minds.get_mut(index).ok_or("No contact here.")?;
         let a = self.actors.get_mut(&id).unwrap();
-        if r.region != a.region || distance(a.at, mind.at) > 1 || self.regions[r.region].tiles[mind.at].solid() {
+        if mind.removed
+            || !sight[mind.at]
+            || self.fights.iter().any(|f| f.resident == Some(index))
+            || r.region != a.region
+            || distance(a.at, mind.at) > 1
+            || self.regions[r.region].tiles[mind.at].solid()
+        {
             return Err("Approach the resident first.");
         }
         let bond = a.personal.bonds.entry(index).or_default();

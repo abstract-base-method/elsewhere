@@ -31,7 +31,11 @@ pub(super) struct Scheduled {
 
 impl World {
     pub(super) fn trigger(&mut self, id: Id, bp: &Blueprint, when: Trigger) {
-        self.progress(id, bp, when);
+        self.trigger_encounter(id, bp, when, None)
+    }
+
+    pub(super) fn trigger_encounter(&mut self, id: Id, bp: &Blueprint, when: Trigger, opponent: Option<usize>) {
+        self.progress(id, bp, when, opponent);
         for (index, rule) in bp.rules.iter().enumerate().filter(|(_, r)| r.when == when) {
             let player = &self.actors[&id];
             if player.level_with(bp) < rule.min_level.into() || !rand::rng().random_bool(f64::from(rule.chance) / 100.)
@@ -54,6 +58,7 @@ impl World {
     }
 
     pub(super) fn run_schedule(&mut self, bp: &Blueprint) {
+        self.run_calendar(&bp.settings.living);
         if !self.schedule.iter().any(|e| e.at <= self.time) {
             return;
         }

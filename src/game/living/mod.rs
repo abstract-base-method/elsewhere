@@ -1,8 +1,10 @@
 mod activities;
+mod calendar;
 mod communication;
 mod residents;
 use super::*;
 pub use activities::{Activity, Task};
+pub use calendar::{Benefit, CalendarEvent, Repeat};
 pub use residents::{Directive, Resident, Routine};
 
 const MINUTE: u64 = 60_000;
@@ -12,6 +14,7 @@ const DAY: u64 = 24 * HOUR;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Living {
+    pub calendar: Vec<CalendarEvent>,
     pub seasons: Vec<String>,
     pub season_days: u16,
     pub start_hour: u8,
@@ -52,6 +55,7 @@ pub struct Living {
 impl Default for Living {
     fn default() -> Self {
         Self {
+            calendar: vec![],
             seasons: vec!["Spring".into(), "Summer".into(), "Autumn".into(), "Winter".into()],
             season_days: 30,
             start_hour: 8,
@@ -126,10 +130,21 @@ pub struct Errand {
     pub ending: String,
     pub reward: u8,
     pub requires: Option<(usize, usize)>,
+    pub loss: Option<Loss>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Loss {
+    pub resident: usize,
+    pub outcome: String,
+    pub alternative: Option<Trigger>,
 }
 
 impl Living {
     pub(super) fn validate(&self, bp: &Blueprint) -> Outcome {
+        if self.calendar.len() > 16 || self.calendar.iter().any(|e| !e.valid(bp)) {
+            return Err("Check calendar times, regions, messages and amounts.");
+        }
         if self.seasons.is_empty()
             || self.season_days == 0
             || self.season_days > 365
@@ -150,6 +165,11 @@ impl Living {
                     || e.title.len() > 120
                     || e.ending.len() > 300
                     || e.region >= bp.regions.len()
+                    || e.loss.as_ref().is_some_and(|loss| {
+                        loss.resident >= self.residents.len()
+                            || loss.outcome.trim().is_empty()
+                            || loss.outcome.len() > 300
+                    })
                     || e.requires
                         .is_some_and(|(area, index)| bp.chapters.get(area).and_then(|c| c.choices.get(index)).is_none())
             })
@@ -186,6 +206,7 @@ pub struct Personal {
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 pub struct Ecology {
+    calendar_from: Option<u64>,
     #[serde(default)]
     pub(super) public_event: Option<String>,
     minds: Vec<residents::Mind>,
@@ -238,6 +259,11 @@ impl World {
                     &a.personal.progress
                 };
                 let stage = state.get(&i).copied().unwrap_or(0);
+                if stage < 2 && let Some(loss) = self.quest_loss(e) {
+                    let status = if loss.alternative.is_some() { 1 } else { 3 };
+                    return json!({"title":e.title,"shared":e.shared,"stage":status,
+                                  "step":loss.alternative,"loss":loss.outcome});
+                }
                 json!({"title":e.title,"shared":e.shared,"stage":stage,"step":if stage==0 {e.first} else {e.final_step}})
             })
             .collect();
@@ -287,12 +313,13 @@ impl World {
             .is_none_or(|(area, choice)| self.resolutions.get(&area) == Some(&choice))
     }
 
-    pub(super) fn progress(&mut self, id: Id, bp: &Blueprint, when: Trigger) {
+    pub(super) fn progress(&mut self, id: Id, bp: &Blueprint, when: Trigger, opponent: Option<usize>) {
         let l = &bp.settings.living;
         for (i, e) in l.errands.iter().enumerate() {
             if e.region != self.actors[&id].region || !self.available(e) {
                 continue;
             }
+            let loss = self.quest_loss(e);
             let a = self.actors.get_mut(&id).unwrap();
             let states = if e.shared {
                 &mut self.ecology.progress
@@ -300,6 +327,14 @@ impl World {
                 &mut a.personal.progress
             };
             let stage = states.get(&i).copied().unwrap_or(0);
+            if let Some(loss) = loss {
+                if stage < 2 && loss.alternative == Some(when) {
+                    states.insert(i, 2);
+                    a.earn(e.reward.into(), &bp.settings);
+                    a.note(format!("{} · {}", e.title, loss.outcome));
+                }
+                continue;
+            }
             if (stage == 0 && when == e.first) || (stage == 1 && when == e.final_step) {
                 states.insert(i, stage + 1);
                 if stage == 0 {
@@ -309,6 +344,11 @@ impl World {
                     a.note(format!("{} · {}", e.title, e.ending));
                 }
             }
+        }
+        if let Some(index) = opponent {
+            let name = &l.residents[index].name;
+            self.witness(id, bp, -2, false, &format!("defeated {name}"));
+            return;
         }
         let impact = match when {
             Trigger::Finish => self

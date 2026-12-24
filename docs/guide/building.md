@@ -80,3 +80,15 @@ With an AI connection, open `Optional AI terrain`. Describe the terrain and gene
 ## Preview an original sprite
 
 In the world's artwork controls, choose the destination slot and set a tag. Open `Optional AI sprite`, describe a silhouette and generate a preview. The server converts a 16 × 16 grid into a PNG with transparency and seven colors. Discard the preview or publish it as a new version. Check the destination before publishing, especially if you can share art server-wide. The usual permissions and storage quotas apply.
+
+## Schedule a recurring event
+
+In `Society`, open `Scheduled events` and choose an absolute first day and hour. Day 1 starts at the opening hour. A weekly market set for day 2 at 09 next runs on day 9 at 09. Seasonal and yearly intervals follow your calendar. One-time events before the opening hour have already passed.
+
+Use a notice for a bell or shift change. Add a supply grant, healing or a cure when the event should also help living characters. Target one region or everyone. The engine accepts up to sixteen entries, days 1–3650, hours 0–23, messages up to 300 bytes and grants of 1–20. After a long gap each event fires at most once for the latest missed occurrence. Hybrid worlds wait for play to resume. Continuous worlds deliver on the next simulation update, including to offline characters.
+
+## Make a quest depend on a resident
+
+Add a ruler under `Residents and reputation`. Select `Allow combat` if players can challenge the ruler. Under `Side quests and personal arcs`, set `Requires living resident` to this ruler. Decide whether losing them fails the quest or replaces unfinished steps with a final action such as resting to gather the survivors. Describe the loss in `Alternate outcome`.
+
+The first loss changes the quest for every party, including later arrivals. Completed stories keep their original resolution. Travelers who already visited the quest's region learn of the change when the quest is available. Others discover it on arrival. The engine keeps this history even if a director restores the resident.

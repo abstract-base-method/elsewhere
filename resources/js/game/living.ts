@@ -10,6 +10,7 @@ export type Resident = {
     routine: 'Patrol' | 'Forage' | 'Day' | 'Night';
     important: boolean;
     dialogue?: boolean;
+    hostile?: boolean;
     sight: number;
 };
 export type Errand = {
@@ -21,7 +22,30 @@ export type Errand = {
     ending: string;
     reward: number;
     requires: [number, number] | null;
+    loss?: { resident: number; outcome: string; alternative: Rule['when'] | null } | null;
 };
+export const repeats = ['Once', 'Daily', 'Weekly', 'Seasonal', 'Yearly'] as const;
+export const benefits = ['Notice', 'Supply', 'Heal', 'Cure'] as const;
+export type CalendarEvent = {
+    day: number;
+    hour: number;
+    repeat: (typeof repeats)[number];
+    benefit: (typeof benefits)[number];
+    amount: number;
+    region: number | null;
+    message: string;
+};
+export function calendarEvent(): CalendarEvent {
+    return {
+        day: 1,
+        hour: 12,
+        repeat: 'Once',
+        benefit: 'Notice',
+        amount: 1,
+        region: null,
+        message: 'The midday bell rings.',
+    };
+}
 export type Activity = { minutes: number; cost: number; enabled: boolean; offline: boolean; interrupt: boolean };
 function plan(minutes: number, cost: number, offline: boolean): Activity {
     return { minutes, cost, offline, enabled: true, interrupt: true };
@@ -74,6 +98,7 @@ export function resident(): Resident {
         routine: 'Patrol',
         important: false,
         dialogue: true,
+        hostile: false,
         sight: 6,
     };
 }
@@ -117,7 +142,43 @@ export function society(theme?: number) {
             },
         );
     }
+    const calendar: CalendarEvent[] = [];
+    if (theme !== undefined) {
+        const name = ['The Regent', 'The Overseer', 'The Auditor', 'The Landlord', 'The Marshal'][theme];
+        residents.push({
+            ...resident(),
+            region: 2,
+            hostile: true,
+            name,
+            faction: 'Custodians',
+            routine: 'Night',
+            greeting: 'My word keeps the peace here.',
+        });
+        errands.push({
+            ...errand(),
+            region: 2,
+            title: 'An uneasy truce',
+            shared: true,
+            first: 'Speak',
+            final_step: 'Finish',
+            ending: 'A fragile peace takes hold.',
+            loss: {
+                resident: 2,
+                alternative: 'Rest',
+                outcome: 'The last custodian has fallen. The survivors gather at camp.',
+            },
+        });
+        const message = [
+            'A bell tolls across the pass.',
+            'A signal pulses along the ring.',
+            'The market screens flicker to life.',
+            'All the clocks strike thirteen.',
+            'A convoy checks in on the emergency band.',
+        ][theme];
+        calendar.push({ ...calendarEvent(), repeat: 'Weekly', message });
+    }
     return {
+        calendar,
         seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
         season_days: 30,
         start_hour: 8,
