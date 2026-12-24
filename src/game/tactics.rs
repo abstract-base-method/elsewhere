@@ -281,3 +281,12 @@ impl Formation {
         legal(old).then_some(old)
     }
 }
+
+impl Tactics {
+    pub(super) fn player_controls(&self) -> Value {
+        json!({
+            "timeout":self.timeout,"consent":self.consent,"theft":self.theft,
+            "looting":self.looting,"sabotage":self.sabotage,"stealth":self.stealth
+        })
+    }
+}
