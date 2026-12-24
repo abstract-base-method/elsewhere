@@ -69,6 +69,9 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
+            - name: Verify local Reverb credentials and production safeguards
+              run: node --test dev/verify-reverb.mjs
+
             - name: Audit dependencies
               run: npm audit --audit-level=high
 
