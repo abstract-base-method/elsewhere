@@ -16,6 +16,25 @@ async fn private_game_checks_access_and_replays(app: Application) -> laravel::Re
     let form = json!({"title":"Ruins","visibility":"Private","capacity":2,"blueprint":{
  "theme":0,"seed":1,"regions":[{"name":"Camp","tiles":tiles}],"settings":{"sight":5},"rules":[],
  "intro":"Welcome","guide":"North","objective":"Escape","enemy":"Bear","classes":["Ranger"]}});
+    let mut imported = form["blueprint"].clone();
+    imported["unexpected"] = json!("discarded-metadata");
+    app.post("/blueprints")
+        .acting_as(&player)
+        .json(json!({"blueprint":imported}))
+        .await
+        .assert_status(403);
+    app.post("/blueprints")
+        .acting_as(&owner)
+        .json(json!({"blueprint":imported}))
+        .await
+        .assert_ok()
+        .assert_dont_see("discarded-metadata");
+    imported["regions"][0]["tiles"][0] = json!("Unsupported");
+    app.post("/blueprints")
+        .acting_as(&owner)
+        .json(json!({"blueprint":imported}))
+        .await
+        .assert_status(422);
     app.post("/games")
         .acting_as(&player)
         .json(form.clone())
@@ -66,6 +85,13 @@ async fn private_game_checks_access_and_replays(app: Application) -> laravel::Re
             .await?,
         Some(2)
     );
+    app.get(&url)
+        .acting_as(&player)
+        .await
+        .assert_ok()
+        .assert_dont_see("last_seen")
+        .assert_dont_see("infection_tick")
+        .assert_dont_see("memory");
     let moderator = create!(User {
         name: "Pine",
         email: "pine@example.org",

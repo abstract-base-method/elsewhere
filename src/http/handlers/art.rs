@@ -48,7 +48,7 @@ struct Art {
     shared: bool,
 }
 pub async fn index(user: Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Json<Value>> {
-    let game = Game::lock(id, user.id).await?;
+    let game = Game::read(id, &user).await?;
     if !game.allows() && !game.manages(&user) {
         return Err(laravel::abort(404));
     }
@@ -92,7 +92,7 @@ pub async fn store(
     let author = user.id;
     let scope = (!form.shared).then_some(id);
     db::transaction(async |_| {
-        let g = Game::lock(id, author).await?;
+        let g = Game::lock(id, &user).await?;
         if !g.manages(&user) {
             return Err(laravel::abort(403));
         }

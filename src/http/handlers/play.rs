@@ -18,7 +18,7 @@ fn frame(g: &Game, user: &User, now: u64) -> laravel::Result<Json<Value>> {
 }
 
 pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Json<Value>> {
-    let g = Game::lock(id, user.id).await?;
+    let g = Game::read(id, &user).await?;
     if !g.allows() {
         return Err(laravel::abort(404));
     }
@@ -50,7 +50,7 @@ pub async fn command(
     let intent: Intent = decode(action)?;
     let heartbeat = matches!(intent, Intent::Play(Action::Heartbeat));
     let (response, changed) = db::transaction(async |_| {
-        let mut g = Game::lock(id, uid).await?;
+        let mut g = Game::lock(id, &user).await?;
         if !g.allows() {
             return Err(laravel::abort(404));
         }
