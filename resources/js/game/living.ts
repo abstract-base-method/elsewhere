@@ -9,6 +9,7 @@ export type Resident = {
     work: number;
     routine: 'Patrol' | 'Forage' | 'Day' | 'Night';
     important: boolean;
+    dialogue?: boolean;
     sight: number;
 };
 export type Errand = {
@@ -72,6 +73,7 @@ export function resident(): Resident {
         work: 103,
         routine: 'Patrol',
         important: false,
+        dialogue: true,
         sight: 6,
     };
 }

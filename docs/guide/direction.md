@@ -32,3 +32,9 @@ Use `Restore seat defaults` to remove a custom selection. Changing the seat also
 ## Direct a resident
 
 In a populated world, use `Direct a resident` to send someone home or to work. They walk along a passable route when their routine next updates. Choose `Resume` to return control to their normal schedule. Enter a greeting to deliver on their next conversations, or leave it empty to restore the original line. Trust and faction rules still apply.
+
+## Request a suggestion
+
+Under `Direct a resident`, ask the owner's storyteller for a duty and a greeting. It receives your prompt, the resident's name, faction, routine, duty, hunger, time of day and weather. Copy a suggestion into the direction form, edit it and select `Send direction`. To coordinate a group, check the faction box before submitting. Every matching resident follows the direction using their own home and work tiles.
+
+Use `Narrate current events` to publish narration to everyone. This uses the owner's connection and includes the last world-wide rule broadcast, weather, time of day and campaign completion. Personal, party, regional and faction broadcasts stay outside that context. Keep hidden details out of your prompt.

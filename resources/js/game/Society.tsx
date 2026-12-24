@@ -3,7 +3,7 @@ import type { Skill } from './Chapters';
 import { Prompt } from './Story';
 
 type Task = 'Craft' | 'Research' | { Train: Skill } | { Travel: number };
-type Contact = Pick<Resident, 'name' | 'faction'> & {
+type Contact = Pick<Resident, 'name' | 'faction' | 'dialogue'> & {
     id: number;
     at: number;
     close: boolean;
@@ -87,11 +87,14 @@ export function Society({
                                 <button onClick={() => send({ kind: 'Talk', resident: r.id })}>Talk</button>
                                 <button onClick={() => send({ kind: 'Gift', resident: r.id })}>Give 1 supply</button>
                             </div>
-                            <Prompt
-                                game={game}
-                                purpose="Personal"
-                                draft={'Write a short greeting from ' + r.name + ' of ' + r.faction + '. '}
-                            />
+                            {r.dialogue && !!r.visits && (
+                                <Prompt
+                                    game={game}
+                                    purpose="Dialogue"
+                                    subject={r.id}
+                                    draft={'Hello, ' + r.name + '. '}
+                                />
+                            )}
                         </>
                     ) : (
                         <small>Move beside the speech bubble to meet.</small>

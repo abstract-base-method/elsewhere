@@ -186,6 +186,8 @@ pub struct Personal {
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 pub struct Ecology {
+    #[serde(default)]
+    pub(super) public_event: Option<String>,
     minds: Vec<residents::Mind>,
     news: VecDeque<residents::Rumor>,
     progress: BTreeMap<usize, u8>,
@@ -265,6 +267,19 @@ impl World {
             "languages":l.languages, "learned":a.personal.learned, "language":a.personal.language,
             "allow_local":l.allow_local, "allow_direct":l.allow_direct,"allow_party":l.allow_party, "frequency":a.personal.frequency,"radio":l.radio, "telepathy":l.telepathy, "ooc":l.ooc, "letters":l.letters
         })
+    }
+
+    pub fn discovery_scene(&self, id: Id, bp: &Blueprint, at: usize) -> Outcome<Value> {
+        let actor = self.actors.get(&id).ok_or("Enter the world first.")?;
+        if at >= SIZE || !self.visible(id, bp)[at] {
+            return Err("Choose a visible discovery.");
+        }
+        let region = &self.regions[actor.region];
+        Ok(json!({"region":region.name,"tile":region.tiles[at],"weather":self.weather(bp),"night":self.night(bp)}))
+    }
+
+    pub fn public_scene(&self, bp: &Blueprint) -> Value {
+        json!({"latest_world_notice":self.ecology.public_event,"weather":self.weather(bp),"night":self.night(bp),"complete":self.completed})
     }
 
     fn available(&self, e: &Errand) -> bool {
