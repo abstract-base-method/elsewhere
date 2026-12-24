@@ -19,3 +19,13 @@ Open `Dice`, choose a count and number of faces and select whether to share with
 ## Report a problem
 
 Open the report form in the journal. Choose a visible character or the whole world. Describe the incident for server moderators. The form sends only your description and the account and world references. Other players do not see it.
+
+## Choose an audience
+
+In `World`, select a learned language or tune the radio. Your class determines your first language. Local speech, radio and letters require a shared language. Radio can reach anyone listening on the same frequency anywhere in the world. Set frequency zero to switch off.
+
+Where enabled, send letters to visible characters and party members. Delivery takes world time and each recipient can have twelve letters in transit. Telepathy reaches your party. Out-of-character chat reaches the whole world. Use a direct message for a visible individual.
+
+## Finish together
+
+If enabled, gather your entire party at the same camp. Each player needs an active task or rest and one spare supply. Choose `Vote to finish with party` under `World`. You can withdraw before the last vote. Unanimous agreement spends one supply per player and finishes your work immediately. The clock and other parties' timers stay where they are.

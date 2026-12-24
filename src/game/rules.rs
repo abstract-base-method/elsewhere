@@ -106,6 +106,7 @@ pub struct Settings {
     #[serde(default, deserialize_with = "super::optional_text")]
     pub weather: String,
     pub allow_global: bool,
+    pub living: super::Living,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -127,6 +128,7 @@ impl Default for Settings {
             rest_seconds: 15,
             weather: "Clear".into(),
             allow_global: true,
+            living: Default::default(),
         }
     }
 }

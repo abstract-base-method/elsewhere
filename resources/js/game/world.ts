@@ -1,4 +1,5 @@
 import { characterRules, type RosterRules } from './characters';
+import { society, type Living } from './living';
 import { campaign, type Chapter } from './Chapters';
 export const width = 16,
     size = 192,
@@ -43,6 +44,7 @@ export type Rule = {
 export const checks = ['D20', 'Advantage', 'Disadvantage', 'Pool', 'Percentile', 'Exploding', 'Opposed'] as const;
 export interface Settings {
     tactics?: import('./Tactics').Tactics;
+    living?: Living;
     check: (typeof checks)[number];
     difficulty: number;
     sight: number;
@@ -207,7 +209,7 @@ export function preset(theme: number, seed: number, blank = false): Blueprint {
         seed,
         regions,
         roster: characterRules(theme, story.classes, blank),
-        settings: { ...settings, ...(blank ? {} : options) },
+        settings: { ...settings, living: society(blank ? undefined : theme), ...(blank ? {} : options) },
         ...story,
         ...(blank ? { intro: '', guide: '', enemy: 'Guardian', objective: '', classes: ['Explorer'] } : {}),
         chapters: blank ? [] : campaign(theme, story.objective, story.guide),

@@ -28,3 +28,7 @@ Enter a reason near the top of the controls. On an active seat, open `Delegate p
 - Spectating reveals the current map and present travelers with their positions and health. Enter a reason before observing. Each refresh creates an audit entry. Private journals and inventory stay hidden.
 
 Use `Restore seat defaults` to remove a custom selection. Changing the seat also clears custom powers. To end all directing duties, return the seat to player. A password or invitation never overrides a block.
+
+## Direct a resident
+
+In a populated world, use `Direct a resident` to send someone home or to work. They walk along a passable route when their routine next updates. Choose `Resume` to return control to their normal schedule. Enter a greeting to deliver on their next conversations, or leave it empty to restore the original line. Trust and faction rules still apply.

@@ -31,26 +31,26 @@ pub enum RosterOrder {
     },
     Direct {
         actor: Id,
-        order: Directive,
+        order: CompanionOrder,
     },
 }
 #[derive(Deserialize, Debug)]
 #[serde(tag = "kind")]
-pub enum Directive {
+pub enum CompanionOrder {
     Move { to: usize },
     Strike,
     Defend,
     Flee,
     Treat,
 }
-impl From<Directive> for Action {
-    fn from(order: Directive) -> Self {
+impl From<CompanionOrder> for Action {
+    fn from(order: CompanionOrder) -> Self {
         match order {
-            Directive::Move { to } => Self::Move { to },
-            Directive::Strike => Self::Strike,
-            Directive::Defend => Self::Defend,
-            Directive::Flee => Self::Flee,
-            Directive::Treat => Self::Treat,
+            CompanionOrder::Move { to } => Self::Move { to },
+            CompanionOrder::Strike => Self::Strike,
+            CompanionOrder::Defend => Self::Defend,
+            CompanionOrder::Flee => Self::Flee,
+            CompanionOrder::Treat => Self::Treat,
         }
     }
 }
@@ -217,7 +217,8 @@ impl World {
                     && a.hp > 0
                     && (self.fight(active).is_some()
                         || self.regions[a.region].tiles[a.at] != Tile::Camp
-                        || a.resting.is_some())
+                        || a.resting.is_some()
+                        || !a.personal.work.is_empty())
                 {
                     return Err("Switch at camp outside combat and activities.");
                 }
@@ -240,6 +241,7 @@ impl World {
                     || rules.creation == Creation::Assigned
                     || self.fight(active).is_some()
                     || a.resting.is_some()
+                    || !a.personal.work.is_empty()
                     || a.hp == 0
                     || self.regions[a.region].tiles[a.at] != Tile::Camp
                     || (companion && (!rules.companions || !rules.simultaneous))

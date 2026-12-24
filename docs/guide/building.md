@@ -37,3 +37,21 @@ Enable simultaneous control to allow direct orders and companion recruitment. En
 Set the experience per level, level and skill caps, rewards for chapters and victories, and the number of successful checks required to raise a skill. A threshold of zero disables advancement through use. Use experience rules for additional milestones. Turn progression off to disable experience gains, training and new talents.
 
 Add talents in order so each prerequisite already exists. Assign an optional class and a minimum level. Add consumables for caches, then choose an effect and strength. If you enable persistent wounds, include a mending item. Wounds stack up to five times. Supply loss applies on return to camp after death. Set a transformation name if you choose that death rule.
+
+## Populate the map
+
+Open `Society`. Add up to 32 residents. Tile 0 is the top left. Each row adds 16. For a first patrol, try home 99 and work 103 on a preset. Keep both cells accessible. Day and night workers travel between sites at sunrise or sunset. Patrols alternate destinations each hour. Foragers seek food after six hours and return home after eating.
+
+Residents near active players move every five world minutes. Adjacent regions update every half hour and distant ones every six hours. A long gap uses one path search toward the current goal. Prioritize up to two regions and eight residents to maintain the fastest rate at a distance.
+
+Give witnesses the same faction name to link their news. Adjust witness range, rumor delay, the minimum trust and maximum fear needed to share news, and whether hostile faction standing closes conversations. Set forgiveness to zero to preserve grudges. Otherwise negative trust recovers, fear falls and standing moves toward neutral by one point per interval. Residents keep the latest 64 reports across the world for up to fourteen days.
+
+## Add a local story
+
+Choose `Side quests and personal arcs` and a region. A personal quest could start with a conversation and finish after a rest. Give it an ending and a reward. Shared quests advance for everyone and reward the traveler who completes the final step. Choose an outcome under `Unlock after` to make the story depend on a chapter decision. The alternative branch stays hidden from all parties.
+
+## Set the pace
+
+Name up to twelve seasons, set their length and choose sunrise and sunset hours. Add a comma-separated weather cycle, one entry per day. The seed sets the first day's offset. Leave the cycle empty for fixed weather. Darkness and `Fog` reduce sight.
+
+Set travel and training to zero world minutes for instant results. Crafting and research take at least a minute. Allow up to three different activities at once. Rest and travel each need exclusive time. Session worlds stop advancing when empty. Continuous worlds keep running. Hybrid worlds can finish background work while away and hold arrivals and critical encounters until play resumes.

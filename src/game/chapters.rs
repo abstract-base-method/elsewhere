@@ -145,14 +145,15 @@ impl World {
     }
     pub(super) fn practice(&mut self, id: Id, skill: Skill, bp: &Blueprint) -> Outcome {
         let a = self.actors.get_mut(&id).unwrap();
-        if !bp.settings.progression || a.supplies < 1 || self.regions[a.region].tiles[a.at] != Tile::Camp {
-            return Err("Training requires camp, progression and enough supplies.");
+        let cost = u16::from(bp.settings.living.training.cost);
+        if !bp.settings.progression || a.supplies < cost || self.regions[a.region].tiles[a.at] != Tile::Camp {
+            return Err("Train at camp with enough supplies.");
         }
         if a.journey.skills[skill as usize] >= bp.roster.skill_cap {
             return Err("Skill mastered.");
         }
         a.journey.skills[skill as usize] += 1;
-        a.supplies -= 1;
+        a.supplies -= cost;
         a.note(format!("Practiced {skill:?}."));
         Ok(())
     }

@@ -15,6 +15,7 @@ pub struct Audience {
     people: BTreeMap<Id, (Presence, u64)>,
     tiles: Vec<Vec<Tile>>,
     turns: Vec<VecDeque<Id>>,
+    residents: Vec<(usize, usize)>,
     complete: bool,
 }
 impl World {
@@ -45,6 +46,7 @@ impl World {
                 .collect(),
             tiles: self.regions.iter().map(|r| r.tiles.clone()).collect(),
             turns: self.fights.iter().map(|f| f.queue.clone()).collect(),
+            residents: self.resident_points(bp),
             complete: self.completed,
         }
     }
@@ -53,6 +55,12 @@ impl Audience {
     pub fn changed(self, w: &World, bp: &Blueprint, source: Id) -> BTreeSet<Id> {
         let mut changed = BTreeSet::new();
         let mut points = BTreeSet::new();
+        for (before, after) in self.residents.into_iter().zip(w.resident_points(bp)) {
+            if before != after {
+                points.insert(before);
+                points.insert(after);
+            }
+        }
         for (&id, a) in &w.actors {
             let current = w.presence(id, bp);
             if let Some((previous, revision)) = self.people.get(&id) {

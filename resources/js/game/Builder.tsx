@@ -1,4 +1,5 @@
 import { CharacterEditor } from './CharacterEditor';
+import { LivingEditor } from './LivingEditor';
 import { Chapters } from './Chapters';
 import { Prompt } from './Story';
 import { useState, type FormEvent } from 'react';
@@ -87,7 +88,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                 </button>
             </div>
             <div className="bar">
-                {['Setting', 'Map', 'Chapters', 'Characters', 'Mechanics', 'Rules', 'Publish'].map((tab) => (
+                {['Setting', 'Map', 'Chapters', 'Characters', 'Society', 'Mechanics', 'Rules', 'Publish'].map((tab) => (
                     <button key={tab} className={page === tab ? 'selected' : ''} onClick={() => show(tab)}>
                         {tab}
                     </button>
@@ -314,6 +315,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                 </div>
             )}
             {page === 'Chapters' && <Chapters bp={bp} change={change} />}
+            {page === 'Society' && <LivingEditor bp={bp} change={(living) => option({ living })} />}
             {page === 'Mechanics' && (
                 <div className="fields panel">
                     <TacticsEditor value={bp.settings.tactics} update={(tactics) => option({ tactics })} />
