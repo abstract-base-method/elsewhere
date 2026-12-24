@@ -1,3 +1,4 @@
+import type { Channel } from './audiences';
 import { Link, router } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import Echo from 'laravel-echo';
@@ -103,8 +104,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         [selection, select] = useState(-1),
         [hover, preview] = useState(-1),
         [tab, open] = useState<Tool | null>(null),
-        [moving, setMoving] = useState(false),
-        [dest, address] = useState('Local');
+        [moving, setMoving] = useState(false);
     const seq = useRef(0),
         walking = useRef(0),
         pending = useRef<{ passive: boolean; response: Promise<Frame> } | null>(null);
@@ -120,7 +120,6 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         select(-1);
         preview(-1);
         open(null);
-        address('Local');
     });
     useEffect(() => {
         resetTarget();
@@ -328,7 +327,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         stop();
         return act(command);
     }
-    async function speak(e: FormEvent<HTMLFormElement>) {
+    async function speak(e: FormEvent<HTMLFormElement>, channel: Channel | undefined) {
         e.preventDefault();
         const form = e.currentTarget;
         const input = form.elements.namedItem('say');
@@ -336,21 +335,13 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         const draft = input.value;
         const text = draft.trim();
         if (!text) return;
-        if (!text.startsWith('/') && new FormData(form).get('audience') !== dest) {
+        let acknowledged;
+        if (text.startsWith('/')) acknowledged = await issue(text);
+        else if (channel) acknowledged = await act({ kind: 'Speak', text, channel });
+        else {
             fail('Choose an available audience before sending.');
             return;
         }
-        const acknowledged = text.startsWith('/')
-            ? await issue(text)
-            : await act({
-                  kind: 'Speak',
-                  text,
-                  channel: dest.startsWith('!')
-                      ? { Letter: Number(dest.slice(1)) }
-                      : dest.startsWith('@')
-                        ? { Direct: Number(dest.slice(1)) }
-                        : dest,
-              });
         if (acknowledged && input.value === draft) input.value = '';
     }
     if (!frame)
@@ -829,15 +820,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         )}
                     </p>
                 </section>
-                <Journal
-                    key={frame.focus}
-                    view={view}
-                    focus={frame.focus}
-                    dest={dest}
-                    speak={speak}
-                    address={address}
-                    open={open}
-                />
+                <Journal key={frame.focus + '-' + frame.epoch} view={view} speak={speak} open={open} />
             </aside>
         </div>
     );
