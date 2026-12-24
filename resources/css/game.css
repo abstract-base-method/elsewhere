@@ -356,3 +356,47 @@ summary {
 details[open] summary {
     margin-bottom: 1rem;
 }
+.regionMap {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    aspect-ratio: 1.7;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+}
+.regionMap:before {
+    position: absolute;
+    content: '';
+    inset: 0;
+    background: linear-gradient(22deg, #071217db, #0e232983);
+    border-radius: inherit;
+    z-index: -1;
+}
+.regionMap svg {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 0.6;
+    stroke-dasharray: 2 2;
+}
+.regionMap button {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 1px solid var(--gold);
+    background: var(--panel);
+    color: var(--gold);
+    width: 2.2rem;
+    height: 2.2rem;
+    font: 500 1.05rem var(--title);
+    box-shadow: 0 3px 12px #081519;
+}
+.regionMap .currentPin,
+.regionMap button:hover {
+    color: var(--ink);
+    background: var(--gold);
+    box-shadow: 0 0 0 4px #ecd09947;
+}

@@ -1,6 +1,8 @@
 mod actions;
 mod audience;
 mod chapters;
+mod discovery;
+pub use discovery::Generation;
 mod map;
 pub use chapters::*;
 mod rules;
@@ -94,8 +96,10 @@ pub struct World {
 }
 impl World {
     pub fn new(bp: &Blueprint, now: u64) -> Self {
+        let mut regions = bp.regions.clone();
+        regions[0].discover(bp.seed);
         Self {
-            regions: bp.regions.clone(),
+            regions,
             actors: BTreeMap::new(),
             fights: vec![],
             schedule: vec![],
@@ -210,7 +214,7 @@ impl World {
         let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
         Ok(json!({
             "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level(), "others": others, "cells": cells,
-            "sight": sight, "routes": routes, "combat": combat, "time": self.time,
+            "sight": sight, "routes": routes, "visited": a.memory.keys().collect::<Vec<_>>(), "combat": combat, "time": self.time,
             "weather": bp.settings.weather, "quest": bp.objective, "completed": self.completed,
             "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,
             "global": bp.settings.allow_global, "clock": bp.settings.clock_rate
@@ -321,6 +325,10 @@ impl World {
             .and_then(|r| r.tiles.get_mut(at))
             .ok_or("Outside the map.")?;
         *cell = tile;
+        let map = &mut self.regions[region];
+        if map.generation != Generation::Authored && !map.locked.contains(&at) {
+            map.locked.push(at);
+        }
         Ok(())
     }
 }

@@ -38,9 +38,9 @@ export function Builder({ initial }: { initial?: Blueprint }) {
         [error, fail] = useState(''),
         [busy, wait] = useState(false);
     const [area, select] = useState(0),
-        [brush, paint] = useState<Tile>('Grove'),
-        [locks, lock] = useState<number[]>([]);
+        [brush, paint] = useState<Tile>('Grove');
     const region = bp.regions[area];
+    const locks = region.locked ?? [];
     const change = (value: Partial<Blueprint>) => set({ ...bp, ...value });
     const option = (settings: Partial<Settings>) => change({ settings: { ...bp.settings, ...settings } });
     const updateRule = (i: number, value: Partial<Rule>) =>
@@ -50,7 +50,6 @@ export function Builder({ initial }: { initial?: Blueprint }) {
     function load(world: Blueprint) {
         set(world);
         select(0);
-        lock([]);
         fail('');
     }
     async function publish(e: FormEvent<HTMLFormElement>) {
@@ -175,8 +174,10 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                         marked={locks}
                         select={(i) => {
                             if (i === start) return;
-                            updateRegion({ tiles: region.tiles.map((t, j) => (i === j ? brush : t)) });
-                            lock([...new Set([...locks, i])]);
+                            updateRegion({
+                                tiles: region.tiles.map((t, j) => (i === j ? brush : t)),
+                                locked: [...new Set([...locks, i])],
+                            });
                         }}
                     />
                     <div className="panel stack">
@@ -186,7 +187,6 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                                 value={area}
                                 onChange={(e) => {
                                     select(Number(e.target.value));
-                                    lock([]);
                                 }}
                             >
                                 {bp.regions.map((r, i) => (
@@ -208,7 +208,6 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                                     regions: [...bp.regions, generate(bp.seed + bp.regions.length, 'New region')],
                                 });
                                 select(bp.regions.length);
-                                lock([]);
                             }}
                         >
                             Add region
@@ -221,9 +220,22 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                             ))}
                         </div>
                         <p>
-                            Painted cells stay locked during regeneration until you switch regions. The starting camp is
+                            Painted cells stay locked during regeneration until you unlock them. The starting camp is
                             fixed.
                         </p>
+                        <label>
+                            Terrain generation
+                            <select
+                                value={region.generation ?? 'Authored'}
+                                onChange={(e) =>
+                                    updateRegion({ generation: e.target.value as typeof region.generation })
+                                }
+                            >
+                                <option value="Authored">Use the painted map</option>
+                                <option value="OnArrival">Generate unlocked tiles on arrival</option>
+                                <option value="Layered">Add detail to floors on arrival</option>
+                            </select>
+                        </label>
                         <label>
                             Generation seed
                             <input
@@ -244,7 +256,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                             >
                                 Regenerate
                             </button>
-                            <button onClick={() => lock([])}>Unlock all</button>
+                            <button onClick={() => updateRegion({ locked: [] })}>Unlock all</button>
                         </div>
                     </div>
                 </div>
