@@ -12,6 +12,19 @@ Restore a character's health or move a stranded traveler onto a passable tile ou
 
 ## Manage access and recovery
 
-Owners and server admins can invite an existing account by email, change membership, designate a DM or block a seat. A DM can take a snapshot. An owner or server admin must restore it.
+Owners and server admins can invite an existing account by email, change membership, designate a DM or block a seat. A DM can take a snapshot. An owner, server administrator or delegate with recovery powers can restore it.
 
 A restore rewinds the game, including character journals. Membership, account permissions and administrative history survive. Tell players before restoring so that they can refresh their view.
+
+## Delegate a task
+
+Enter a reason near the top of the controls. On an active seat, open `Delegate powers`. Select the exact duties to assign and apply the selection. It replaces the usual seat powers. A player normally has none. A DM starts with narration, building and intervention.
+
+- Narration lets a delegate broadcast notices and use the owner's enabled world storyteller.
+- Building allows terrain changes, blueprint export and local artwork uploads. Builders can see authored secrets.
+- Membership moderation lets a delegate read applications, invite accounts, admit players and block ordinary seats. Only owners and server administrators can set powers, appoint DMs or undo blocks.
+- Intervention allows live map access, pausing, snapshots, healing and relocation.
+- Recovery allows snapshots and rollback. A rollback affects everyone in the world.
+- Spectating reveals the current map and present travelers with their positions and health. Enter a reason before observing. Each refresh creates an audit entry. Private journals and inventory stay hidden.
+
+Use `Restore seat defaults` to remove a custom selection. Changing the seat also clears custom powers. To end all directing duties, return the seat to player. A password or invitation never overrides a block.

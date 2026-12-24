@@ -19,3 +19,11 @@ A broadcast can reach a character, their current party, the region where the eve
 ## Publish carefully
 
 Set access and capacity in `Publish`. Zero leaves capacity open. Use a private world to rehearse with another player. An exported blueprint contains the authored map and story, including secrets a player could discover. Share it with trusted creators.
+
+A world can require a password and up to five admission questions. Put each question on its own line, up to 180 characters in total. Choose `Request` to review applications before admitting players. Require invitations to restrict a listed world to specific accounts. If your account has a capacity limit, choose a positive capacity within that limit.
+
+## Share a starting point
+
+Open `Preset library` in the atlas and choose `Clone in builder` to adapt a published blueprint. The copy has its own access settings, map and characters.
+
+If you own a world and have publication permission, select `Publish preset` in its controls. Check for hidden outcomes, spoilers and private text before publishing. All creators on the server can copy the authored blueprint. Saved sessions, artwork, passwords and membership stay in the original world. Withdraw a preset from the library to prevent new copies. Existing copies remain playable.

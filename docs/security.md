@@ -23,7 +23,8 @@ Web responses use private, no-store caching and suppress referrers. The installa
 Only a trusted server console can bootstrap an administrator. The application stores a SHA-256 digest of a high-entropy, email-bound invitation. Redemption consumes it transactionally. Administrators can revoke pending invitations, change roles and suspend other accounts. Access changes increment the account generation. Server-side session checks reject the old generation on the next request.
 
 - A server administrator manages all games. Playing a character still requires a seat.
-- Creators publish worlds. Owners manage membership and restore snapshots. DMs can see the blueprint, make live interventions, post notices and take snapshots.
+- [Account overrides](../src/models/user.rs) control invitations, player suspensions, report review, creation, preset publication, global artwork and AI. Only administrators can set them. Role changes clear the overrides. Per-account quotas are enforced on allocation.
+- Owners delegate [world powers](../src/http/handlers/powers.rs) by seat. Custom powers replace the defaults and reset on a seat change. DMs normally see the blueprint, make live interventions, post notices and take snapshots. Grant recovery, moderation and spectating separately. A spectator fetch records its reason before returning terrain and present character positions and health.
 - Moderators receive a limited report queue. They cannot review their own cases. A temporary chat mute is scoped to the reported world and independent of snapshots.
 - A public listing is visible within the authenticated community. Treat unlisted links as bearer credentials. Prefer a private game for a sensitive group.
 
@@ -37,7 +38,7 @@ Off is the default. To offer managed text assistance, configure the Laravel AI p
 
 Shared narration charges the world owner's request allowance. Personal requests charge the requesting user. The default `STORY_DAILY_REQUESTS` is 50 per account over a rolling day. The application reserves a request before calling a provider and records reported token usage after success. Failed requests can consume quota. There is no payment processing. Provider failure leaves normal game controls available.
 
-Only trusted creators should receive publishing privileges. Server-side blueprint validation restricts rules to known operations. The artwork handler accepts small, static 8-bit RGB or RGBA PNGs up to 192 pixels per side, decodes and re-encodes them and enforces the configured storage budget. `ART_QUOTA_BYTES` applies to the encoded data retained in each scope. World versions override shared artwork. Only administrators can publish shared versions.
+Only trusted creators should receive publishing privileges. Server-side blueprint validation restricts rules to known operations. The artwork handler accepts small, static 8-bit RGB or RGBA PNGs up to 192 pixels per side, decodes and re-encodes them and enforces the configured storage budget. `ART_QUOTA_BYTES` applies to the encoded data retained in each scope. World versions override shared artwork. Sharing a version requires both a building grant in the source world and account permission to publish server artwork. Account storage limits apply across both scopes.
 
 ## Release checks
 

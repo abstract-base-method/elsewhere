@@ -1,3 +1,4 @@
+import { Catalogue } from '../game/Governance';
 import { Reports } from '../game/Reports';
 import { Connection } from '../game/Story';
 import { Controls, AdminPage } from '../game/Controls';
@@ -10,13 +11,23 @@ import { Play } from '../game/Play';
 import { themes, type Listing } from '../game/world';
 import '../../css/game.css';
 
+type Admission = Pick<Listing, 'id' | 'seat' | 'title' | 'question' | 'protected'>;
+
 function Lobby({ user, query }: { user: Viewer; query: URLSearchParams }) {
     const [games, set] = useState<Listing[]>([]),
         [filter, show] = useState('All'),
         [error, fail] = useState(''),
-        [selected, select] = useState<Listing>(),
+        [selected, select] = useState<Admission>(),
         [loading, wait] = useState(true);
     const link = Number(query.get('join'));
+    const key = query.get('key');
+    useEffect(() => {
+        if (link > 0) {
+            request<Admission>('/games/' + link + '/admission', { link: key })
+                .then(select)
+                .catch(() => fail('This invitation is invalid or unavailable.'));
+        }
+    }, [link, key]);
     useEffect(() => {
         request<Listing[]>('/games')
             .then(set)
@@ -31,7 +42,7 @@ function Lobby({ user, query }: { user: Viewer; query: URLSearchParams }) {
                     <p className="eyebrow">Explorer’s atlas</p>
                     <h1>Worlds</h1>
                 </div>
-                {(user.role === 'admin' || user.role === 'creator') && (
+                {user.permissions.create && (
                     <a className="primary" href="/atlas?build">
                         <Plus />
                         Create world
@@ -39,6 +50,7 @@ function Lobby({ user, query }: { user: Viewer; query: URLSearchParams }) {
                 )}
             </div>
             <div className="bar">
+                {(user.permissions.create || user.permissions.publish) && <a href="/atlas?presets">Preset library</a>}
                 {['All', 'Joined', ...themes].map((t) => (
                     <button onClick={() => show(t)} key={t} className={t === filter ? 'selected' : ''}>
                         {t}
@@ -76,14 +88,19 @@ function Lobby({ user, query }: { user: Viewer; query: URLSearchParams }) {
                                         <ArrowRight />
                                     </a>
                                 ) : (
-                                    <button disabled={g.seat === 'pending'} onClick={() => select(g)}>
-                                        {g.seat === 'pending'
-                                            ? 'Pending'
-                                            : g.seat === 'invited'
-                                              ? 'Accept invitation'
-                                              : g.visibility === 'Request'
-                                                ? 'Apply'
-                                                : 'Join'}
+                                    <button
+                                        disabled={g.seat === 'pending' || (g.allowlist && !g.seat)}
+                                        onClick={() => select(g)}
+                                    >
+                                        {g.allowlist && !g.seat
+                                            ? 'By invitation'
+                                            : g.seat === 'pending'
+                                              ? 'Pending'
+                                              : g.seat === 'invited'
+                                                ? 'Accept invitation'
+                                                : g.visibility === 'Request'
+                                                  ? 'Apply'
+                                                  : 'Join'}
                                     </button>
                                 )}
                             </div>
@@ -91,7 +108,7 @@ function Lobby({ user, query }: { user: Viewer; query: URLSearchParams }) {
                     </article>
                 ))}
             </div>
-            {(selected || link > 0) && (
+            {selected && (
                 <Modal
                     title={selected?.title ?? 'Unlisted world'}
                     close={() => {
@@ -104,12 +121,17 @@ function Lobby({ user, query }: { user: Viewer; query: URLSearchParams }) {
                         className="stack"
                         onSubmit={async (e) => {
                             e.preventDefault();
-                            const form = Object.fromEntries(new FormData(e.currentTarget));
-                            const id = selected?.id ?? link;
+                            const form = new FormData(e.currentTarget);
+                            const id = selected.id;
                             try {
                                 const result = await request<string>('/games/' + id + '/join', {
-                                    ...form,
-                                    link: query.get('key'),
+                                    passcode: form.get('passcode'),
+                                    answer:
+                                        form
+                                            .getAll('answer')
+                                            .filter((value) => typeof value === 'string')
+                                            .join('\n') || null,
+                                    link: key,
                                 });
                                 location.assign(result === 'pending' ? '/atlas' : '/atlas?game=' + id);
                             } catch (e) {
@@ -117,18 +139,19 @@ function Lobby({ user, query }: { user: Viewer; query: URLSearchParams }) {
                             }
                         }}
                     >
-                        {(!selected || selected.protected) && (
+                        {selected.seat !== 'invited' && selected.protected && (
                             <label>
                                 World password
                                 <input type="password" name="passcode" />
                             </label>
                         )}
-                        {(!selected || selected.question) && (
-                            <label>
-                                {selected?.question || 'Application message'}
-                                <input name="answer" />
-                            </label>
-                        )}
+                        {selected.seat !== 'invited' &&
+                            selected.question?.split(/\r?\n/).map((prompt, index, all) => (
+                                <label key={index}>
+                                    {prompt}
+                                    <input name="answer" required maxLength={Math.floor(501 / all.length) - 1} />
+                                </label>
+                            ))}
                         {error && <p role="alert">{error}</p>}
                         <button className="primary">Continue</button>
                     </form>
@@ -142,17 +165,19 @@ export default function Atlas(user: Viewer) {
     const id = Number(query.get('game'));
     return (
         <Shell title="Atlas" user={user}>
-            {query.has('reports') && ['admin', 'moderator'].includes(user.role) ? (
+            {query.has('presets') ? (
+                <Catalogue create={user.permissions.create} />
+            ) : query.has('reports') && user.permissions.moderate ? (
                 <Reports />
             ) : query.has('story') ? (
                 <Connection />
-            ) : query.has('admin') && user.role === 'admin' ? (
+            ) : query.has('admin') && (user.permissions.administer || user.permissions.invite) ? (
                 <AdminPage user={user} />
             ) : query.has('controls') ? (
-                <Controls admin={user.role === 'admin'} game={Number(query.get('controls'))} />
+                <Controls user={user} game={Number(query.get('controls'))} />
             ) : id ? (
                 <Play game={id} user={user} />
-            ) : query.has('build') && ['admin', 'creator'].includes(user.role) ? (
+            ) : query.has('build') && user.permissions.create ? (
                 <Builder />
             ) : (
                 <Lobby user={user} query={query} />

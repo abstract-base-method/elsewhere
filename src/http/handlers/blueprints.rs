@@ -1,8 +1,5 @@
 use super::games::{decode, valid};
-use crate::{
-    game::Blueprint,
-    models::{Role, User},
-};
+use crate::{game::Blueprint, models::User};
 use laravel::{auth::Authenticated, prelude::*};
 use serde_json::Value;
 
@@ -14,7 +11,7 @@ pub struct Import {
 
 // Return only the fields recognized by this engine, with missing defaults filled in.
 pub async fn store(user: Authenticated<User>, Valid(form): Valid<Import>) -> laravel::Result<Json<Blueprint>> {
-    if !matches!(user.role, Role::Creator | Role::Admin) {
+    if !user.permissions().create {
         return Err(laravel::abort(403));
     }
     let draft: Blueprint = decode(form.blueprint)?;

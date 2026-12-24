@@ -63,6 +63,9 @@ pub async fn update(
 ) -> laravel::Result<Json<bool>> {
     let id = user.id;
     let mode = form.mode;
+    if mode != Mode::Off && !user.permissions().ai {
+        return Err(laravel::abort(403));
+    }
     let (endpoint, model, key) = match mode {
         Mode::Personal => {
             let url = form
@@ -111,13 +114,16 @@ pub async fn generate(
     Valid(input): Valid<Prompt>,
 ) -> laravel::Result<Json<Value>> {
     let uid = user.id;
+    if !user.permissions().ai {
+        return Err(laravel::abort(403));
+    }
     let Prompt { purpose, game, prompt } = input;
     let mut original_epoch = None;
     let (billing, context) = if let Some(id) = game {
         let g = Game::read(id, &user).await?;
         original_epoch = Some(g.epoch);
         if purpose == Purpose::World {
-            if !g.manages(&user) {
+            if !g.powers(&user).narrate {
                 return Err(laravel::abort(403));
             }
             (
@@ -175,16 +181,19 @@ pub async fn generate(
         }
     };
     let receipt = db::transaction(async |_| {
-        db::query!("SELECT id FROM users WHERE id={billing} AND NOT suspended FOR UPDATE")
-            .select_one()
-            .await?
-            .ok_or_else(|| laravel::abort(403))?;
+        let limits = db::query!(
+            "SELECT overrides FROM users WHERE id={billing} AND NOT suspended
+             AND (role='admin' OR COALESCE((overrides->>'ai')::boolean,true)) FOR UPDATE"
+        )
+        .scalar::<crate::models::Overrides>()
+        .await?
+        .ok_or_else(|| laravel::abort(403))?;
         let used =
             db::query!("SELECT count(*) FROM ai_usage WHERE player={billing} AND recorded_at>now()-interval '1 day'")
                 .scalar::<i64>()
                 .await?
                 .unwrap_or(0);
-        if used >= settings.daily_requests {
+        if used >= settings.daily_requests || limits.daily_requests.is_some_and(|limit| used >= i64::from(limit)) {
             return Err(laravel::abort(429));
         }
         db::query!(
@@ -209,7 +218,7 @@ pub async fn generate(
     {
         db::transaction(async |_| {
             let mut g = Game::lock(id, &user).await?;
-            if !g.manages(&user) {
+            if !g.powers(&user).narrate {
                 return Err(laravel::abort(403));
             }
             if Some(g.epoch) != original_epoch {

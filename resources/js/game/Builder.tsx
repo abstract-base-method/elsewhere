@@ -63,6 +63,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                 ...fields,
                 title,
                 capacity: Number(fields.capacity),
+                allowlist: fields.allowlist === 'on',
                 blueprint: bp,
             });
             location.assign('/atlas?game=' + id);
@@ -471,8 +472,12 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                             <input type="password" name="passcode" autoComplete="new-password" />
                         </label>
                         <label>
-                            Admission question
-                            <input name="question" maxLength={180} />
+                            Require a game invitation, even for listed worlds
+                            <input type="checkbox" name="allowlist" />
+                        </label>
+                        <label>
+                            Admission questions (up to five, one per line)
+                            <textarea name="question" maxLength={180} rows={3} />
                         </label>
                     </div>
                     <button disabled={busy} className="primary">

@@ -58,7 +58,7 @@ pub async fn index(user: Authenticated<User>, Params(id): Params<u64>) -> larave
     )
     .select_as::<Art>()
     .await?;
-    let versions = if game.manages(&user) {
+    let versions = if game.powers(&user).build {
         db::query!("SELECT id,slot,tag,pixels,game IS NULL AS shared FROM artwork WHERE game IS NULL OR game={id} ORDER BY id DESC LIMIT 30").select_as::<Art>().await?
     } else {
         vec![]
@@ -86,21 +86,32 @@ pub async fn store(
     if items.is_empty() || items.len() > SLOTS.len() {
         return Err(laravel::abort(422));
     }
-    if form.shared {
-        user.require_admin()?
+    if form.shared && !user.permissions().share_art {
+        return Err(laravel::abort(403));
     }
     let author = user.id;
     let scope = (!form.shared).then_some(id);
     db::transaction(async |_| {
         let g = Game::lock(id, &user).await?;
-        if !g.manages(&user) {
+        if !g.powers(&user).build {
             return Err(laravel::abort(403));
         }
+        user.lock_resources().await?;
         if scope.is_none() {
             db::query!("LOCK TABLE artwork IN SHARE ROW EXCLUSIVE MODE")
                 .statement()
                 .await?;
         }
+        let mut remaining = if let Some(limit) = user.overrides.storage_bytes {
+            let bytes =
+                db::query!("SELECT COALESCE(sum(octet_length(pixels)),0)::bigint FROM artwork WHERE author={author}")
+                    .scalar::<i64>()
+                    .await?
+                    .unwrap_or_default();
+            i64::from(limit) - bytes
+        } else {
+            i64::MAX
+        };
         let mut used = db::query!(
             "SELECT COALESCE(SUM(octet_length(pixels)),0) FROM artwork WHERE game IS NOT DISTINCT FROM {scope}"
         )
@@ -117,7 +128,8 @@ pub async fn store(
             let pixels =
                 clean(&item.pixels).ok_or_else(|| laravel::abort_with(422, "Choose a small RGB or RGBA image."))?;
             used += pixels.len() as i64;
-            if used > quota {
+            remaining -= pixels.len() as i64;
+            if used > quota || remaining < 0 {
                 return Err(laravel::abort_with(422, "Storage quota reached."));
             }
             db::query!(

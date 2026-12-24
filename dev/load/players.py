@@ -185,7 +185,7 @@ async def run(db, count, regions, rounds):
                 await asyncio.sleep(.25)
         marker = 'Notice-'+secrets.token_hex(6)
         since = NOW()
-        await host.post(host.path+'/controls', dict(change=dict(kind='Tell',text=marker)))
+        await host.post(host.path+'/controls', dict(reason='Synthetic concurrency test',change=dict(kind='Tell',text=marker)))
         signals = await asyncio.gather(*(p.confirm(since,marker) for p in players))
         connected = sum(not p.reader.done() and not p.socket.closed for p in players)
         if connected != count:

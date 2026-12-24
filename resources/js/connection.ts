@@ -22,4 +22,10 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
     }
     return response.json() as Promise<T>;
 }
-export type Viewer = { name: string; viewer: number; role: 'admin' | 'moderator' | 'creator' | 'player' };
+export type Permission = 'administer' | 'create' | 'moderate' | 'invite' | 'publish' | 'share_art' | 'ai';
+export type Viewer = {
+    permissions: Record<Permission, boolean>;
+    name: string;
+    viewer: number;
+    role: 'admin' | 'moderator' | 'creator' | 'player';
+};

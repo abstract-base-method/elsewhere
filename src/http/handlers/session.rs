@@ -83,5 +83,8 @@ pub async fn destroy(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redi
 
 #[laravel::auth::page(home)]
 pub async fn home(user: Authenticated<User>) -> Page {
-    inertia::render("Atlas", props! {name=>&user.name,role=>user.role,viewer=>user.id})
+    inertia::render(
+        "Atlas",
+        props! {name=>&user.name,role=>user.role,permissions=>user.permissions(),viewer=>user.id},
+    )
 }

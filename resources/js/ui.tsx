@@ -36,8 +36,8 @@ export function Shell({ user, title, children }: { user: Viewer; title: string; 
                 <nav>
                     <a href="/atlas">Atlas</a>
                     <a href="/guide">Guide</a>
-                    {user.role === 'admin' && <a href="/atlas?admin">Admin</a>}
-                    {['admin', 'moderator'].includes(user.role) && <a href="/atlas?reports">Reports</a>}
+                    {(user.permissions.administer || user.permissions.invite) && <a href="/atlas?admin">Admin</a>}
+                    {user.permissions.moderate && <a href="/atlas?reports">Reports</a>}
                     <a href="/atlas?story">AI</a>
                     <span>{user.name}</span>
                     <button

@@ -30,7 +30,7 @@ pub(super) async fn view(id: u64, user: &User) -> laravel::Result<Json<Value>> {
     let uid = user.id;
     let generation = user.generation;
     let access = db::query!(
-        "SELECT g.xmin::text AS version, s.status='dm' AS director
+        "SELECT g.xmin::text AS version, (s.status='dm' OR s.powers IS NOT NULL) AS director
          FROM games g JOIN seats s ON s.game=g.id JOIN users u ON u.id=s.player
          WHERE g.id={id} AND u.id={uid} AND u.generation={generation}
          AND NOT u.suspended AND s.status IN ('dm','player')"
@@ -42,7 +42,7 @@ pub(super) async fn view(id: u64, user: &User) -> laravel::Result<Json<Value>> {
     let cell = readers((id, version.clone()));
     let shared = cell
         .get_or_try_init(async || {
-            db::query!("SELECT g.*, NULL::text AS seat FROM games g WHERE id={id} AND g.xmin::text={version}")
+            db::query!("SELECT g.*, NULL::text AS seat, NULL::jsonb AS grants FROM games g WHERE id={id} AND g.xmin::text={version}")
                 .select_one_as::<Game>()
                 .await?
                 .ok_or_else(|| laravel::abort(409))
