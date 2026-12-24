@@ -1,0 +1,458 @@
+{
+    "baseline": [
+        {
+            "players": 25,
+            "regions": 4,
+            "rounds": 2,
+            "moves": 50,
+            "elapsed_seconds": 2.01,
+            "moves_per_second": 24.94,
+            "step": {
+                "p50_ms": 50.7,
+                "p95_ms": 151.6,
+                "p99_ms": 160.4
+            },
+            "broadcast": {
+                "p50_ms": 36.7,
+                "p95_ms": 36.8,
+                "p99_ms": 36.8
+            },
+            "confirmed_view": {
+                "p50_ms": 76.9,
+                "p95_ms": 82.7,
+                "p99_ms": 83.8
+            },
+            "verified_receipts": 51,
+            "verified_notices": 25,
+            "refreshes": 25,
+            "refresh": {
+                "p50_ms": 144.1,
+                "p95_ms": 147.4,
+                "p99_ms": 147.5
+            },
+            "movement_notifications": 25,
+            "reconnect_seconds": 0.09,
+            "mean_step_and_refresh_bytes": 8464
+        },
+        {
+            "players": 100,
+            "regions": 8,
+            "rounds": 3,
+            "moves": 300,
+            "elapsed_seconds": 3.01,
+            "moves_per_second": 99.79,
+            "step": {
+                "p50_ms": 143.5,
+                "p95_ms": 547.2,
+                "p99_ms": 567.3
+            },
+            "broadcast": {
+                "p50_ms": 60.5,
+                "p95_ms": 60.8,
+                "p99_ms": 60.8
+            },
+            "confirmed_view": {
+                "p50_ms": 137.7,
+                "p95_ms": 160.6,
+                "p99_ms": 161.3
+            },
+            "verified_receipts": 301,
+            "verified_notices": 100,
+            "refreshes": 252,
+            "refresh": {
+                "p50_ms": 126.2,
+                "p95_ms": 413.2,
+                "p99_ms": 414.7
+            },
+            "movement_notifications": 252,
+            "reconnect_seconds": 0.17,
+            "mean_step_and_refresh_bytes": 11482
+        },
+        {
+            "players": 250,
+            "regions": 8,
+            "rounds": 4,
+            "moves": 1000,
+            "elapsed_seconds": 4.0,
+            "moves_per_second": 249.77,
+            "step": {
+                "p50_ms": 475.8,
+                "p95_ms": 648.0,
+                "p99_ms": 698.6
+            },
+            "broadcast": {
+                "p50_ms": 94.3,
+                "p95_ms": 95.2,
+                "p99_ms": 95.3
+            },
+            "confirmed_view": {
+                "p50_ms": 367.9,
+                "p95_ms": 404.3,
+                "p99_ms": 407.5
+            },
+            "verified_receipts": 1001,
+            "verified_notices": 250,
+            "refreshes": 1000,
+            "refresh": {
+                "p50_ms": 467.2,
+                "p95_ms": 591.6,
+                "p99_ms": 642.8
+            },
+            "movement_notifications": 1000,
+            "reconnect_seconds": 0.74,
+            "mean_step_and_refresh_bytes": 15911
+        },
+        {
+            "players": 500,
+            "regions": 8,
+            "rounds": 12,
+            "moves": 6000,
+            "elapsed_seconds": 27.53,
+            "moves_per_second": 217.97,
+            "step": {
+                "p50_ms": 1323.2,
+                "p95_ms": 1721.6,
+                "p99_ms": 1826.8
+            },
+            "broadcast": {
+                "p50_ms": 175.7,
+                "p95_ms": 180.6,
+                "p99_ms": 180.8
+            },
+            "confirmed_view": {
+                "p50_ms": 1004.8,
+                "p95_ms": 1089.5,
+                "p99_ms": 1098.4
+            },
+            "verified_receipts": 6001,
+            "verified_notices": 500,
+            "refreshes": 9332,
+            "refresh": {
+                "p50_ms": 933.8,
+                "p95_ms": 1531.6,
+                "p99_ms": 1652.7
+            },
+            "movement_notifications": 9751,
+            "reconnect_seconds": 1.46,
+            "mean_step_and_refresh_bytes": 27657
+        },
+        {
+            "players": 500,
+            "regions": 1,
+            "rounds": 12,
+            "moves": 6000,
+            "elapsed_seconds": 43.51,
+            "moves_per_second": 137.91,
+            "step": {
+                "p50_ms": 1905.7,
+                "p95_ms": 2690.9,
+                "p99_ms": 2796.7
+            },
+            "broadcast": {
+                "p50_ms": 177.8,
+                "p95_ms": 187.1,
+                "p99_ms": 187.6
+            },
+            "confirmed_view": {
+                "p50_ms": 1174.2,
+                "p95_ms": 1517.0,
+                "p99_ms": 1540.4
+            },
+            "verified_receipts": 6001,
+            "verified_notices": 500,
+            "refreshes": 8389,
+            "refresh": {
+                "p50_ms": 1852.1,
+                "p95_ms": 2339.7,
+                "p99_ms": 2576.3
+            },
+            "movement_notifications": 11000,
+            "reconnect_seconds": 1.66,
+            "mean_step_and_refresh_bytes": 122067
+        }
+    ],
+    "after": [
+        {
+            "players": 25,
+            "regions": 4,
+            "rounds": 2,
+            "moves": 50,
+            "elapsed_seconds": 2.01,
+            "moves_per_second": 24.9,
+            "step": {
+                "p50_ms": 73.4,
+                "p95_ms": 88.5,
+                "p99_ms": 90.6
+            },
+            "broadcast": {
+                "p50_ms": 46.6,
+                "p95_ms": 46.7,
+                "p99_ms": 46.7
+            },
+            "confirmed_view": {
+                "p50_ms": 84.6,
+                "p95_ms": 92.4,
+                "p99_ms": 92.5
+            },
+            "verified_receipts": 51,
+            "verified_notices": 25,
+            "refreshes": 0,
+            "refresh": null,
+            "movement_notifications": 0,
+            "reconnect_seconds": 0.08,
+            "mean_step_and_refresh_bytes": 5660
+        },
+        {
+            "players": 100,
+            "regions": 8,
+            "rounds": 3,
+            "moves": 300,
+            "elapsed_seconds": 3.01,
+            "moves_per_second": 99.63,
+            "step": {
+                "p50_ms": 145.1,
+                "p95_ms": 235.2,
+                "p99_ms": 240.0
+            },
+            "broadcast": {
+                "p50_ms": 167.8,
+                "p95_ms": 170.3,
+                "p99_ms": 170.4
+            },
+            "confirmed_view": {
+                "p50_ms": 305.3,
+                "p95_ms": 325.7,
+                "p99_ms": 326.4
+            },
+            "verified_receipts": 301,
+            "verified_notices": 100,
+            "refreshes": 37,
+            "refresh": {
+                "p50_ms": 117.0,
+                "p95_ms": 123.4,
+                "p99_ms": 123.6
+            },
+            "movement_notifications": 37,
+            "reconnect_seconds": 0.4,
+            "mean_step_and_refresh_bytes": 7018
+        },
+        {
+            "players": 250,
+            "regions": 8,
+            "rounds": 4,
+            "moves": 1000,
+            "elapsed_seconds": 4.56,
+            "moves_per_second": 219.19,
+            "step": {
+                "p50_ms": 393.8,
+                "p95_ms": 1107.3,
+                "p99_ms": 1137.1
+            },
+            "broadcast": {
+                "p50_ms": 130.2,
+                "p95_ms": 131.5,
+                "p99_ms": 131.5
+            },
+            "confirmed_view": {
+                "p50_ms": 415.8,
+                "p95_ms": 468.1,
+                "p99_ms": 473.9
+            },
+            "verified_receipts": 1001,
+            "verified_notices": 250,
+            "refreshes": 1000,
+            "refresh": {
+                "p50_ms": 372.4,
+                "p95_ms": 1175.3,
+                "p99_ms": 1193.2
+            },
+            "movement_notifications": 1000,
+            "reconnect_seconds": 0.75,
+            "mean_step_and_refresh_bytes": 15912
+        },
+        {
+            "players": 500,
+            "regions": 8,
+            "rounds": 12,
+            "moves": 6000,
+            "elapsed_seconds": 22.91,
+            "moves_per_second": 261.91,
+            "step": {
+                "p50_ms": 895.7,
+                "p95_ms": 1317.2,
+                "p99_ms": 1791.6
+            },
+            "broadcast": {
+                "p50_ms": 298.9,
+                "p95_ms": 301.1,
+                "p99_ms": 301.3
+            },
+            "confirmed_view": {
+                "p50_ms": 858.8,
+                "p95_ms": 947.2,
+                "p99_ms": 952.3
+            },
+            "verified_receipts": 6001,
+            "verified_notices": 500,
+            "refreshes": 7162,
+            "refresh": {
+                "p50_ms": 871.0,
+                "p95_ms": 1448.9,
+                "p99_ms": 1918.7
+            },
+            "movement_notifications": 8500,
+            "reconnect_seconds": 1.27,
+            "mean_step_and_refresh_bytes": 23743
+        },
+        {
+            "players": 500,
+            "regions": 1,
+            "rounds": 12,
+            "moves": 6000,
+            "elapsed_seconds": 35.11,
+            "moves_per_second": 170.91,
+            "step": {
+                "p50_ms": 1195.6,
+                "p95_ms": 1838.1,
+                "p99_ms": 2306.1
+            },
+            "broadcast": {
+                "p50_ms": 266.6,
+                "p95_ms": 270.8,
+                "p99_ms": 271.0
+            },
+            "confirmed_view": {
+                "p50_ms": 1232.2,
+                "p95_ms": 1559.4,
+                "p99_ms": 1577.2
+            },
+            "verified_receipts": 6001,
+            "verified_notices": 500,
+            "refreshes": 6640,
+            "refresh": {
+                "p50_ms": 1587.2,
+                "p95_ms": 2471.1,
+                "p99_ms": 3234.6
+            },
+            "movement_notifications": 10000,
+            "reconnect_seconds": 1.79,
+            "mean_step_and_refresh_bytes": 107229
+        }
+    ],
+    "sustained": {
+        "players": 500,
+        "regions": 8,
+        "rounds": 601,
+        "moves": 300500,
+        "elapsed_seconds": 1803.04,
+        "moves_per_second": 166.66,
+        "step": {
+            "p50_ms": 1294.0,
+            "p95_ms": 2647.8,
+            "p99_ms": 3193.0
+        },
+        "broadcast": {
+            "p50_ms": 172.3,
+            "p95_ms": 174.4,
+            "p99_ms": 174.7
+        },
+        "confirmed_view": {
+            "p50_ms": 1076.4,
+            "p95_ms": 1185.2,
+            "p99_ms": 1194.1
+        },
+        "verified_receipts": 300501,
+        "verified_notices": 500,
+        "refreshes": 409035,
+        "refresh": {
+            "p50_ms": 1269.3,
+            "p95_ms": 2525.8,
+            "p99_ms": 3224.2
+        },
+        "movement_notifications": 554386,
+        "reconnect_seconds": 1.73,
+        "mean_step_and_refresh_bytes": 25551
+    },
+    "mixed": {
+        "players": 500,
+        "regions": 8,
+        "rounds": 47,
+        "moves": 23500,
+        "elapsed_seconds": 95.22,
+        "moves_per_second": 246.81,
+        "step": {
+            "p50_ms": 958.1,
+            "p95_ms": 1424.9,
+            "p99_ms": 1581.6
+        },
+        "broadcast": {
+            "p50_ms": 299.7,
+            "p95_ms": 309.3,
+            "p99_ms": 309.5
+        },
+        "confirmed_view": {
+            "p50_ms": 1119.2,
+            "p95_ms": 1220.1,
+            "p99_ms": 1230.8
+        },
+        "verified_receipts": 23501,
+        "verified_notices": 500,
+        "refreshes": 29501,
+        "refresh": {
+            "p50_ms": 873.8,
+            "p95_ms": 1247.9,
+            "p99_ms": 1614.0
+        },
+        "movement_notifications": 36190,
+        "reconnect_seconds": 2.22,
+        "mean_step_and_refresh_bytes": 24406
+    },
+    "separate_encounters": {
+        "scenario": "parallel_encounters",
+        "players": 17,
+        "encounters": 8,
+        "rounds": 12,
+        "turns": 192,
+        "victories": 8,
+        "scout_moves": 24,
+        "elapsed_seconds": 27.44,
+        "turn": {
+            "p50_ms": 67.1,
+            "p95_ms": 136.9,
+            "p99_ms": 205.0
+        },
+        "scout_step": {
+            "p50_ms": 118.4,
+            "p95_ms": 218.4,
+            "p99_ms": 223.9
+        },
+        "verified_receipts": 233,
+        "verified_views": 17,
+        "invalidations": 208,
+        "refreshes": 208
+    },
+    "concurrent_encounters": {
+        "scenario": "parallel_encounters",
+        "players": 17,
+        "encounters": 8,
+        "rounds": 12,
+        "turns": 192,
+        "victories": 8,
+        "scout_moves": 24,
+        "elapsed_seconds": 32.21,
+        "turn": {
+            "p50_ms": 146.8,
+            "p95_ms": 527.9,
+            "p99_ms": 614.4
+        },
+        "scout_step": {
+            "p50_ms": 173.4,
+            "p95_ms": 428.1,
+            "p99_ms": 429.8
+        },
+        "verified_receipts": 233,
+        "verified_views": 17,
+        "invalidations": 208,
+        "refreshes": 208
+    }
+}

@@ -1,6 +1,6 @@
 # Elsewhere handbook
 
-For a new installation, start with [setup](setup.md). For your first session, open [Your first expedition](guide/arrival.md).
+For a new installation, start with [setup](setup.md). For your first session, open [Your first expedition](guide/arrival.md) or [host a two-player adventure](running-worlds.md).
 
 ## Field guide
 
@@ -19,7 +19,8 @@ The in-game site lives at `/guide`. Search runs over the chapters Laravel sends 
 - [Setup and first invitation](setup.md) includes a two-player walkthrough.
 - [Architecture and current limits](architecture.md) explains game time, snapshots, commands and private updates.
 - [Security and operations](security.md) covers network boundaries, AI, backups, abuse reports and sensitive data.
-- [Verification](verification.md) describes CI, multiplayer checks and capacity testing.
+- [Verification](verification.md) describes CI and reproducible multiplayer trials.
+- [Capacity measurements](capacity.md) cover 500 simultaneous players, reconnects and concurrent battles.
 
 ## Editing a chapter
 
