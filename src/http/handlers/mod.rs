@@ -1,3 +1,4 @@
+pub mod art;
 pub mod controls;
 pub mod games;
 pub mod play;

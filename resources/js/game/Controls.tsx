@@ -1,3 +1,4 @@
+import { ArtLibrary } from './Art';
 import { useState, useEffect, type FormEvent } from 'react';
 import { request, type Viewer } from '../connection';
 import { Grid } from './Grid';
@@ -150,7 +151,7 @@ export function AdminPage({ user }: { user: Viewer }) {
         </div>
     );
 }
-export function Controls({ game }: { game: number }) {
+export function Controls({ game, admin }: { game: number; admin: boolean }) {
     const { data: g, status, send } = useControl<Management>('/games/' + game + '/controls');
     const [area, choose] = useState(0),
         [at, select] = useState(0),
@@ -192,6 +193,7 @@ export function Controls({ game }: { game: number }) {
                     </form>
                 )}
             </div>
+            <ArtLibrary id={game} admin={admin} />
             <h2>Live interventions</h2>
             <p>Select a destination on the original blueprint, then place a tile or move a character.</p>
             <div className="columns">

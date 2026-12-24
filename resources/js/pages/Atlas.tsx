@@ -143,7 +143,7 @@ export default function Atlas(user: Viewer) {
             {query.has('admin') && user.role === 'admin' ? (
                 <AdminPage user={user} />
             ) : query.has('controls') ? (
-                <Controls game={Number(query.get('controls'))} />
+                <Controls admin={user.role === 'admin'} game={Number(query.get('controls'))} />
             ) : id ? (
                 <Play game={id} user={user} />
             ) : query.has('build') && ['admin', 'creator'].includes(user.role) ? (
