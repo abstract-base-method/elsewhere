@@ -6,6 +6,7 @@ fn setup() -> (World, Blueprint) {
     tiles[START - 1] = Tile::Wall;
     tiles[START - 2] = Tile::Cache;
     let bp = Blueprint {
+        roster: RosterRules::default(),
         theme: 0,
         chapters: vec![],
         seed: 1,

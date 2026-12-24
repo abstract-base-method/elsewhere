@@ -137,7 +137,11 @@ pub async fn generate(
             if !g.allows() {
                 return Err(laravel::abort(404));
             }
-            let actor = g.world.actors.get(&uid).ok_or_else(|| laravel::abort(409))?;
+            let actor = g
+                .world
+                .actors
+                .get(&g.world.focus(uid))
+                .ok_or_else(|| laravel::abort(409))?;
             let task = if purpose == Purpose::Interpret {
                 "Translate this move to exactly one word from north, south, east, west, rest, treat, defend, strike, flee, unknown. No punctuation.".to_string()
             } else {

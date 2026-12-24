@@ -28,6 +28,7 @@ type Admin = {
     history: { id: number; stamp: string; actor: number | null; action: string; subject: string }[];
 };
 type Management = {
+    assignments: Record<number, number>;
     title: string;
     owner: boolean;
     ownerId: number;
@@ -346,6 +347,30 @@ export function Controls({ game, user }: { game: number; user: Viewer }) {
                                 <strong>{g.question?.split(/\r?\n/)[i]}</strong> {line}
                             </p>
                         ))}
+                    {g.owner &&
+                    g.blueprint?.roster?.presets.length &&
+                    ['player', 'dm', 'invited'].includes(m.status) ? (
+                        <label>
+                            Assign before first entry
+                            <select
+                                value={g.assignments[m.player] ?? ''}
+                                onChange={(e) =>
+                                    void send({
+                                        kind: 'Assign',
+                                        player: m.player,
+                                        preset: e.target.value === '' ? null : Number(e.target.value),
+                                    })
+                                }
+                            >
+                                <option value="">No assignment</option>
+                                {g.blueprint.roster.presets.map((hero, i) => (
+                                    <option key={i} value={i}>
+                                        {hero.name} · {hero.class}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    ) : null}
                     <div className="bar">
                         {powers.moderate &&
                             user.viewer !== m.player &&

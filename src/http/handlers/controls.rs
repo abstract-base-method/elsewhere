@@ -56,6 +56,7 @@ pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel
             .collect::<Vec<_>>()
     });
     Ok(Json(json!({
+        "assignments":owner.then_some(&g.world.roster.assignments),
         "owner":owner, "ownerId":g.owner, "question":manage.then_some(g.question.as_ref()), "powers":powers, "members":members, "saves":saves, "paused":g.world.paused,
         "link":owner.then_some(&g.link), "visibility":g.visibility, "allowlist":g.allowlist,
         "blueprint":powers.build.then_some(&g.blueprint), "regions":regions, "title":g.title,
@@ -106,6 +107,10 @@ enum Change {
     },
     Allowlist {
         enabled: bool,
+    },
+    Assign {
+        player: u64,
+        preset: Option<usize>,
     },
     Invite {
         email: String,
@@ -171,7 +176,7 @@ impl Change {
         let owner = g.admin(user);
         let powers = g.powers(user);
         let authorized = match self {
-            Change::Delegate { .. } | Change::Allowlist { .. } => owner,
+            Change::Delegate { .. } | Change::Allowlist { .. } | Change::Assign { .. } => owner,
             Change::Invite { .. } | Change::Seat { .. } => powers.moderate,
             Change::Save => powers.recover || powers.intervene,
             Change::Restore { .. } => powers.recover,
@@ -228,6 +233,15 @@ impl Change {
                 }
                 format!("game invitation {player}")
             }
+            Change::Assign { player, preset } => {
+                if !db::query!("SELECT EXISTS(SELECT 1 FROM seats WHERE game={id} AND player={player} AND status IN ('invited','player','dm'))")
+                   .scalar::<bool>().await?.unwrap_or(false) {
+                    return Err(laravel::abort(404));
+                }
+                valid(g.world.assign(player, preset, &g.blueprint))?;
+                g.persist().await?;
+                format!("assign character {preset:?} to {player}")
+            }
             Change::Seat { player, status } => {
                 if player == uid || player == g.owner || !matches!(status.as_str(), "dm" | "player" | "blocked") {
                     return Err(laravel::abort(403));
@@ -251,6 +265,10 @@ impl Change {
                 db::query!("UPDATE seats SET status={status}, powers=NULL WHERE game={id} AND player={player}")
                     .update()
                     .await?;
+                if status == "blocked" {
+                    g.world.revoke_shares(player);
+                    g.persist().await?;
+                }
                 format!("seat {player} from {current} to {status}")
             }
             Change::Save => {
@@ -266,6 +284,7 @@ impl Change {
                     .scalar::<World>()
                     .await?
                     .ok_or_else(|| laravel::abort(404))?;
+                restored.clear_shares();
                 restored.resume_at(super::games::now());
                 db::query!("UPDATE games SET world={restored},epoch=epoch+1 WHERE id={id}")
                     .update()
@@ -289,6 +308,7 @@ impl Change {
             Change::Aid { player } => {
                 let a = g.world.actors.get_mut(&player).ok_or_else(|| laravel::abort(404))?;
                 a.hp = 20;
+                a.build.fallen = false;
                 a.infected = false;
                 a.supplies = a.supplies.saturating_add(3);
                 g.persist().await?;

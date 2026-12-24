@@ -21,3 +21,11 @@ Under Mechanics the creator sets the disconnect grace in seconds. After a missed
 Under Party, choose a position relative to the leader's direction. A blocked position falls back to the trail when reachable in a single step. Search rolls for fifteen seconds of heightened perception. Sneaking slows you and conceals you from distant strangers. Party members and adjacent travelers can still see you. A ridge higher than both endpoints blocks sight. The builder's height brush sets each tile from zero to four.
 
 Opt into PvP only if you accept the world's risks. The creator can require consent by both players, protect camps or allies with positive standing in the same faction, and prevent friendly fire. Attacks, stealing a supply, destroying a supply and looting a downed traveler have individual switches. A hostile act reveals you and costs the configured amount of reputation.
+
+## Grow and recover
+
+On your sheet, review skill bonuses and available talents. Learn talents at camp by paying the listed supply cost. Each adds one to checks with its skill. Some require a class, level or previous talent. In worlds with learning through use, successful checks also contribute to your next skill rank.
+
+Caches can contain consumables. Select an item in the pack to use it once. Healing restores health, antidotes cure infection, provisions add supplies and mending reduces wounds. Each wound reduces checks by one.
+
+Falling can leave you downed until another traveler rescues you, end that character's journey permanently, or return you to camp. A return can cost supplies. In worlds with transformations, you wake with a different class and lose learned talents.

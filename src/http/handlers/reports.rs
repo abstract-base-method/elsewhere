@@ -32,9 +32,13 @@ pub async fn store(
         }
         let Complaint { target, detail } = input;
         if let Some(id) = target
-            && !g.world.can_identify(reporter, id, &g.blueprint, now())
+            && !g.world.can_identify(g.world.focus(reporter), id, &g.blueprint, now())
         {
             return Err(laravel::abort(404));
+        }
+        let target = target.map(|actor| g.world.owner_of(actor));
+        if target == Some(reporter) {
+            return Err(laravel::abort(422));
         }
         let report = db::query!(
             "INSERT INTO reports(game,reporter,target,detail) VALUES ({game},{reporter},{target},{detail}) RETURNING id"

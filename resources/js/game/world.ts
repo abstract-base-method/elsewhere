@@ -1,3 +1,4 @@
+import { characterRules, type RosterRules } from './characters';
 import { campaign, type Chapter } from './Chapters';
 export const width = 16,
     size = 192,
@@ -49,7 +50,7 @@ export interface Settings {
     shared_sight: boolean;
     pvp: boolean;
     persistence: 'Session' | 'Continuous' | 'Hybrid';
-    death: 'Revive' | 'Permanent' | 'Respawn';
+    death: 'Revive' | 'Permanent' | 'Respawn' | 'Transform';
     clock_rate: number;
     progression: boolean;
     customize: boolean;
@@ -60,6 +61,7 @@ export interface Settings {
     allow_global: boolean;
 }
 export type Blueprint = {
+    roster?: RosterRules;
     chapters?: Chapter[];
     theme: number;
     seed: number;
@@ -204,6 +206,7 @@ export function preset(theme: number, seed: number, blank = false): Blueprint {
         theme,
         seed,
         regions,
+        roster: characterRules(theme, story.classes, blank),
         settings: { ...settings, ...(blank ? {} : options) },
         ...story,
         ...(blank ? { intro: '', guide: '', enemy: 'Guardian', objective: '', classes: ['Explorer'] } : {}),

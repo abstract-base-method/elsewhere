@@ -2,18 +2,24 @@ mod movement;
 mod observation;
 use super::games::{Game, decode, now, valid};
 use crate::events::changed::WorldChanged;
-use crate::{game::Action, models::User};
+use crate::game::Tactic;
+use crate::{
+    game::{Action, Profile, RosterOrder},
+    models::User,
+};
 use laravel::{auth::Authenticated, db, prelude::*};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 fn frame(g: &Game, user: &User, now: u64) -> laravel::Result<Json<Value>> {
-    let view = if g.world.actors.contains_key(&user.id) {
-        Some(valid(g.world.view(user.id, &g.blueprint, now))?)
+    let focus = g.world.focus(user.id);
+    let view = if g.world.actors.contains_key(&focus) {
+        Some(valid(g.world.view(focus, &g.blueprint, now))?)
     } else {
         None
     };
     Ok(Json(json!({
+     "focus":focus,"roster":g.world.roster_sheet(user.id,&g.blueprint), "theme":g.blueprint.theme,
      "title":g.title, "epoch":g.epoch, "manager":g.manages(user), "view":view,
      "classes":g.blueprint.classes, "customize":g.blueprint.settings.customize,
      "channel":format!("world.{}.{}.{}",g.id,user.id,user.generation),
@@ -30,12 +36,20 @@ pub struct Command {
     #[validate(required, min_length(16), max_length(72))]
     nonce: String,
     epoch: i64,
+    actor: Option<u64>,
     action: Value,
 }
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Intent {
-    Enter { character: String, class: usize },
+    Enter {
+        character: String,
+        class: usize,
+        profile: Option<Profile>,
+    },
+    Company {
+        company: RosterOrder,
+    },
     Play(Action),
 }
 
@@ -44,12 +58,17 @@ pub async fn command(
     Params(id): Params<u64>,
     Valid(input): Valid<Command>,
 ) -> laravel::Result<Json<Value>> {
-    let Command { nonce, epoch, action } = input;
+    let Command {
+        nonce,
+        epoch,
+        actor,
+        action,
+    } = input;
     let uid = user.id;
     let intent: Intent = decode(action)?;
     match intent {
-        Intent::Play(Action::Move { to }) => return movement::submit(id, &user, epoch, nonce, Some(to)).await,
-        Intent::Play(Action::Heartbeat) => return movement::submit(id, &user, epoch, nonce, None).await,
+        Intent::Play(Action::Move { to }) => return movement::submit(id, &user, epoch, nonce, actor, Some(to)).await,
+        Intent::Play(Action::Heartbeat) => return movement::submit(id, &user, epoch, nonce, actor, None).await,
         _ => {}
     }
     let (response, changed) = db::transaction(async |_| {
@@ -59,6 +78,23 @@ pub async fn command(
         }
         if epoch != g.epoch {
             return Err(laravel::abort_with(409, "World restored. Reload before acting."));
+        }
+        let focus = g.world.focus(uid);
+        if actor.unwrap_or(uid) != focus {
+            return Err(laravel::abort_with(409, "Character changed. Refresh the map."));
+        }
+        if g.world.owner_of(focus) != uid
+            && matches!(
+                intent,
+                Intent::Play(
+                    Action::Speak { .. }
+                        | Action::Tactic {
+                            order: Tactic::Consent(_) | Tactic::Delegate(_)
+                        }
+                )
+            )
+        {
+            return Err(laravel::abort_with(403, "Only the owner can do this."));
         }
         if matches!(intent, Intent::Play(Action::Speak { .. }))
             && db::query!("SELECT EXISTS(SELECT 1 FROM seats WHERE game={id} AND player={uid} AND muted_until>now())")
@@ -78,19 +114,38 @@ pub async fn command(
         }
         let audience = g.world.audience(&g.blueprint);
         g.world.tick(&g.blueprint, time);
+        let mut wake = std::collections::BTreeSet::new();
         match intent {
-            Intent::Enter { character, class } => {
+            Intent::Company { company } => wake = valid(g.world.command_roster(uid, company, &g.blueprint, time))?,
+            Intent::Enter {
+                character,
+                class,
+                profile,
+            } => {
                 let name = if g.blueprint.settings.customize {
                     &character
                 } else {
                     &user.name
                 };
-                valid(g.world.enter(uid, name, class, &g.blueprint, time))?;
+                valid(
+                    g.world
+                        .enter_with_profile(uid, name, class, profile, &g.blueprint, time),
+                )?;
             }
-            Intent::Play(action) => valid(g.world.act(uid, action, &g.blueprint, time))?,
+            Intent::Play(action) => {
+                let leaving = matches!(action, Action::Leave);
+                if leaving {
+                    g.world.touch_company(uid, leaving, &g.blueprint, time);
+                }
+                if !leaving || g.world.owner_of(focus) == uid {
+                    valid(g.world.act(focus, action, &g.blueprint, time))?;
+                }
+            }
         }
         g.persist().await?;
-        Ok((frame(&g, &user, time)?, audience.changed(&g.world, &g.blueprint, uid)))
+        let changed = audience.changed(&g.world, &g.blueprint, focus);
+        wake.extend(g.world.recipients(changed, focus, uid));
+        Ok((frame(&g, &user, time)?, wake))
     })
     .await?;
     if !changed.is_empty() {

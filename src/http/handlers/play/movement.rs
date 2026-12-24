@@ -7,6 +7,7 @@ use tokio::sync::{Mutex as Gate, oneshot};
 use tokio::time::{Duration, sleep};
 
 struct Step {
+    actor: Option<u64>,
     player: u64,
     generation: i64,
     epoch: i64,
@@ -44,6 +45,7 @@ pub(super) async fn submit(
     user: &User,
     epoch: i64,
     nonce: String,
+    actor: Option<u64>,
     destination: Option<usize>,
 ) -> laravel::Result<Json<Value>> {
     let line = line(id);
@@ -54,6 +56,7 @@ pub(super) async fn submit(
             return Err(laravel::abort(503));
         }
         pending.push(Step {
+            actor,
             player: user.id,
             generation: user.generation,
             epoch,
@@ -149,9 +152,14 @@ async fn commit(id: u64, steps: &[Step]) -> laravel::Result<Batch> {
                 decisions.push(Err(laravel::abort_with(409, "World restored. Reload before acting.")));
                 continue;
             }
+            let uid = game.world.focus(step.player);
+            if step.actor.unwrap_or(step.player) != uid {
+                decisions.push(Err(laravel::abort_with(409, "Character changed. Refresh the map.")));
+                continue;
+            }
             if !grant.replay && !claimed.contains(&key) {
                 let action = step.destination.map_or(Action::Heartbeat, |to| Action::Move { to });
-                let uid = step.player;
+
                 // A rejected step may have updated its actor's cooldown. Other actors
                 // only change on success. Keep each request isolated inside the batch.
                 let original = game.world.actors.get(&uid).cloned();
@@ -161,6 +169,9 @@ async fn commit(id: u64, steps: &[Step]) -> laravel::Result<Batch> {
                     }
                     decisions.push(Err(laravel::abort_with(422, error)));
                     continue;
+                }
+                if step.destination.is_none() {
+                    game.world.touch_company(step.player, false, &game.blueprint, at);
                 }
                 updated = true;
                 if step.destination.is_some() {
@@ -188,6 +199,7 @@ async fn commit(id: u64, steps: &[Step]) -> laravel::Result<Batch> {
         if updated {
             game.persist().await?;
             changed = before.changed(&game.world, &game.blueprint, 0);
+            changed = game.world.recipients(changed, 0, 0);
             changed.retain(|uid| !responses.contains(uid));
         }
         Ok(Batch {
