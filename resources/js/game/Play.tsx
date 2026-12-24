@@ -22,7 +22,7 @@ import {
     Send,
     Users,
 } from 'lucide-react';
-import { csrf, request, type Viewer } from '../connection';
+import { csrf, request, RequestError, type Viewer } from '../connection';
 import { Posture, TargetActions, type PlayerControls, type Stance, type Tactic } from './Tactics';
 import { Grid } from './Grid';
 import { path, neighbors, width, blocks, type Tile } from './world';
@@ -159,13 +159,22 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
             const f = await request<Frame>(base);
             if (n === seq.current) setFrame(f);
         } catch (e) {
+            if (n !== seq.current) return;
             fail(String(e));
-            setFrame(undefined);
+            if (e instanceof RequestError && [401, 403, 404].includes(e.status)) {
+                walking.current++;
+                setFrame(undefined);
+            } else {
+                setTimeout(() => {
+                    if (n === seq.current) void refresh();
+                }, 1500);
+            }
         }
     }
     useEffect(() => {
         void refresh();
         return () => {
+            seq.current++;
             walking.current++;
         };
     }, [game]);
@@ -327,10 +336,8 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         ...(view.life.allow_party ? ['Party'] : []),
         ...(view.global ? ['Global'] : []),
     ];
-    const contacts = [
-        ...view.others,
-        ...view.life.addresses.filter((person) => !view.others.some((o) => o.id === person.id)),
-    ];
+    const visibleIds = new Set(view.others.map((o) => o.id));
+    const contacts = [...view.others, ...view.life.addresses.filter((person) => !visibleIds.has(person.id))];
     return (
         <div className="stack">
             <div className="row wrap">

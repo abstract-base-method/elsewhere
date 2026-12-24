@@ -18,12 +18,14 @@ fn frame(g: &Game, user: &User, now: u64) -> laravel::Result<Json<Value>> {
     } else {
         None
     };
-    Ok(Json(json!({
+    let mut metadata = json!({
      "focus":focus,"roster":g.world.roster_sheet(user.id,&g.blueprint), "theme":g.blueprint.theme,
-     "title":g.title, "epoch":g.epoch, "manager":g.manages(user), "view":view,
+     "title":g.title, "epoch":g.epoch, "manager":g.manages(user),
      "classes":g.blueprint.classes, "customize":g.blueprint.settings.customize,
      "channel":format!("world.{}.{}.{}",g.id,user.id,user.generation),
-    })))
+    });
+    metadata["view"] = view.unwrap_or(Value::Null);
+    Ok(Json(metadata))
 }
 
 pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Json<Value>> {

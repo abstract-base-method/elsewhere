@@ -196,23 +196,28 @@ impl World {
         let a = &self.actors[&id];
         let r = &self.regions[a.region];
         let mut cells = vec![false; SIZE];
-        for (other, b) in &self.actors {
-            if a.region != b.region
-                || (*other != id
-                    && (!bp.settings.shared_sight
-                        || a.party.is_none()
-                        || a.party != b.party
-                        || !b.online(self.last_tick)))
-            {
-                continue;
+        let t = &bp.settings.tactics;
+        let penalty = usize::from(self.night(bp) && !t.darkvision) * usize::from(t.night_penalty)
+            + usize::from(self.weather(bp) == "Fog") * usize::from(t.fog_penalty);
+        let radius = usize::from(bp.settings.sight).saturating_sub(penalty).max(2);
+        let mut observed = [false; SIZE];
+        let mut project = |at: usize| {
+            if observed[at] {
+                return;
             }
-            let night = self.night(bp);
-            let t = &bp.settings.tactics;
-            let penalty = usize::from(night && !t.darkvision) * usize::from(t.night_penalty)
-                + usize::from(self.weather(bp) == "Fog") * usize::from(t.fog_penalty);
-            let radius = usize::from(bp.settings.sight).saturating_sub(penalty).max(2);
+            observed[at] = true;
             for (i, c) in cells.iter_mut().enumerate() {
-                *c |= r.sees(b.at, i, radius)
+                *c = *c || r.sees(at, i, radius)
+            }
+        };
+        project(a.at);
+        if bp.settings.shared_sight && a.party.is_some() {
+            for b in self
+                .actors
+                .values()
+                .filter(|b| b.region == a.region && a.party == b.party && b.online(self.last_tick))
+            {
+                project(b.at);
             }
         }
         cells
@@ -262,15 +267,17 @@ impl World {
             })
         });
         let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
-        Ok(json!({
-            "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level_with(bp), "others": others, "cells": cells,
+        let mut view = json!({
+            "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level_with(bp),  "cells": cells,
             "tactics":bp.settings.tactics.player_controls(),"heights":sight.iter().enumerate().map(|(i,seen)|if *seen {map.height(i)} else {0}).collect::<Vec<_>>(),
             "sight": sight, "routes": routes, "visited": a.memory.keys().collect::<Vec<_>>(), "combat": combat, "time": self.time,
             "life": self.life_view(id,a,bp,&sight),
             "weather": self.weather(bp), "quest": bp.objective, "completed": self.completed,
             "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,
             "global": bp.settings.allow_global, "clock": bp.settings.clock_rate
-        }))
+        });
+        view["others"] = Value::Array(others);
+        Ok(view)
     }
 
     pub fn tell(&mut self, text: &str) {
