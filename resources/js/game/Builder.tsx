@@ -395,7 +395,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                                     <input
                                         type="number"
                                         min={1}
-                                        max={10}
+                                        max={bp.roster?.level_cap ?? 10}
                                         value={r.min_level}
                                         onChange={(e) => updateRule(i, { min_level: Number(e.target.value) })}
                                     />

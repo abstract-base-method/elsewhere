@@ -101,10 +101,12 @@ impl Blueprint {
                     || r.tiles[START] != Tile::Camp
             })
             || self.rules.len() > 48
-            || self
-                .rules
-                .iter()
-                .any(|r| r.chance > 100 || r.text.len() > 300 || r.delay_minutes > 10080 || r.min_level > 10)
+            || self.rules.iter().any(|r| {
+                r.chance > 100
+                    || r.text.len() > 300
+                    || r.delay_minutes > 10080
+                    || u16::from(r.min_level) > self.roster.level_cap
+            })
             || self.classes.iter().any(|c| c.trim().is_empty() || c.len() > 45)
             || self.intro.len() > 900
             || self.objective.len() > 500
