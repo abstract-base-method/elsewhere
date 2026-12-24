@@ -1,3 +1,4 @@
+import { Check, CircleCheck, Layers, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { request } from '../connection';
 import { combine, parts, readBlueprint, type Section } from './mixing';
@@ -53,27 +54,28 @@ export function MixPanel({ current, apply }: { current: Blueprint; apply: (bp: B
     }
     const ready = preview?.base === current;
     return (
-        <section className="panel stack">
-            <h2>Mix worlds</h2>
-            <p>
-                Bring selected sections into this draft. Each replaces its matching section, including any locked maps
-                you choose. Your title stays the same.
-            </p>
-            <div className="bar">
+        <section className="editor-sheet stack">
+            <h3>
+                <Layers aria-hidden />
+                Choose a source
+            </h3>
+            <div className="builder-themes">
                 {themes.map((name, i) => (
                     <button
                         key={name}
                         type="button"
-                        className="outline"
+                        aria-pressed={title === name && !!source}
                         disabled={busy}
                         onClick={() => void read(name, () => validate(preset(i, current.seed)))}
                     >
-                        {name}
+                        <span className={'art art' + i} aria-hidden />
+                        {title === name && source && <Check aria-hidden />}
+                        <strong>{name}</strong>
                     </button>
                 ))}
             </div>
             <label>
-                Choose a source world
+                Or import an exported world (JSON, up to 150 KB)
                 <input
                     type="file"
                     accept=".json,application/json"
@@ -88,7 +90,11 @@ export function MixPanel({ current, apply }: { current: Blueprint; apply: (bp: B
             {source && (
                 <>
                     <h3>From {title}</h3>
-                    <div className="fields">
+                    <p>
+                        Selected sections replace the matching parts of your draft, including any locked maps you
+                        choose. The title stays the same.
+                    </p>
+                    <div className="fields builder-mix-source">
                         {parts(source).map((part) => (
                             <label key={part.key}>
                                 <span className="setting">
@@ -117,7 +123,10 @@ export function MixPanel({ current, apply }: { current: Blueprint; apply: (bp: B
             {ready && preview && (
                 <>
                     <div role="status">
-                        <h3>Ready to apply</h3>
+                        <h3>
+                            <CircleCheck aria-hidden />
+                            Ready to apply
+                        </h3>
                         {parts(preview.result)
                             .filter((part) => selected.has(part.key))
                             .map((part) => (
@@ -150,7 +159,7 @@ export function MixPanel({ current, apply }: { current: Blueprint; apply: (bp: B
                         show(undefined);
                     }}
                 >
-                    Undo import
+                    <Undo2 aria-hidden /> Undo import
                 </button>
             )}
             {busy && <p role="status">Validating world…</p>}

@@ -1,0 +1,920 @@
+/* The world editor lives in the atlas, including when opened from a clone. */
+.builder {
+    --trim: #f3be7661;
+    --wash: #dfc1ff0d;
+    --plate: linear-gradient(145deg, #232337, #161727 75%);
+    min-width: 0;
+}
+.builder :is(.stack, .fields) > * {
+    min-width: 0;
+}
+.builder :is(.stack, .fields) {
+    grid-auto-columns: minmax(0, 1fr);
+}
+.builder .fields {
+    display: grid;
+    align-items: end;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.8rem), 1fr));
+    gap: 1rem 1.2rem;
+}
+.builder :is(button, label, select) {
+    line-height: 1.4;
+}
+.builder label {
+    font-weight: 600;
+}
+.builder :is(input, select, textarea) {
+    font-weight: 500;
+}
+.builder label:has(input[type='checkbox']) {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    min-height: 43px;
+    font-size: 0.88rem;
+}
+.builder label input[type='checkbox'] {
+    flex: none;
+    margin-right: 0.25rem;
+}
+.builder textarea {
+    resize: vertical;
+    line-height: 1.52;
+}
+.builder small {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-weight: 500;
+}
+.builder :is(input:not([type='checkbox']), select, textarea):focus-visible {
+    outline-offset: 1px;
+    box-shadow: 0 0 16px #f2bf7720;
+}
+.builder :is(p, small, label, button) {
+    overflow-wrap: anywhere;
+}
+.builder
+    :where(
+        .builder-top,
+        .builder-tools,
+        .builder-back,
+        .builder-sources,
+        .builder-bottom,
+        .builder-preview-top,
+        .builder-preview-top > div,
+        .builder-stats,
+        .builder-caption,
+        .editor-list-head,
+        .editor-sections,
+        .builder-rule,
+        .builder-readout,
+        .chapter-landmarks,
+        .builder-seed
+    ) {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+.builder .builder-top {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.6rem;
+    padding-bottom: 1.35rem;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 1.5rem;
+    position: relative;
+}
+.builder-top::after {
+    content: '';
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    bottom: -4px;
+    left: 50%;
+    background: var(--gold);
+    transform: rotate(45deg);
+    box-shadow: 0 0 14px #ffcd7eaa;
+}
+.builder
+    :where(
+        .builder-tools button:not(.primary, .outline),
+        .builder-sources button,
+        .builder-bottom button:not(.outline),
+        .builder-preview-top button,
+        .editor-list-head button:not(.outline),
+        .builder-seed button,
+        .editor-remove,
+        .chapter-landmarks button,
+        .builder-readout button
+    ) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.42rem;
+    color: var(--muted);
+    font-weight: 650;
+    font-size: 0.88rem;
+    min-height: 40px;
+    padding: 0.45rem 0.65rem;
+    border-radius: 0.4rem;
+}
+.builder
+    :where(
+        .builder-tools button:not(.primary, .outline),
+        .builder-preview-top button,
+        .editor-list-head button:not(.outline),
+        .builder-seed button
+    ) {
+    border: 1px solid var(--line);
+    min-width: 40px;
+    background: var(--wash);
+    flex-shrink: 0;
+}
+.builder
+    :is(
+        .builder-top,
+        .builder-sources,
+        .builder-bottom,
+        .builder-preview-top,
+        .editor-list-head,
+        .builder-seed,
+        .chapter-landmarks,
+        .builder-readout
+    )
+    button:enabled:not(.primary):hover {
+    color: var(--gold);
+    border-color: var(--trim);
+    background-color: #f3b16812;
+}
+.builder h1 {
+    font-size: clamp(2rem, 3vw, 3rem);
+}
+.builder .builder-back {
+    font-size: 0.84rem;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+}
+.builder-back svg {
+    width: 1rem;
+}
+.builder .builder-back:hover {
+    color: var(--gold);
+}
+.builder .builder-layout {
+    display: grid;
+    grid-template-columns: clamp(13rem, 17vw, 16rem) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1.55rem, 3vw, 3rem);
+}
+.builder .builder-heading {
+    margin-bottom: 1.15rem;
+}
+.builder-heading h2 {
+    font-size: clamp(1.76rem, 2.4vw, 2.4rem);
+    margin-bottom: 0.4rem;
+    outline: none;
+}
+.builder-heading p,
+.builder-stage p {
+    font-size: 0.93rem;
+    line-height: 1.55;
+}
+.builder .builder-jump {
+    display: none;
+}
+.builder .builder-rail {
+    border-radius: 0.8rem;
+    border: 1px solid var(--line);
+    background: linear-gradient(145deg, #28233887, #18192795);
+    box-shadow:
+        0 15px 35px #06041925,
+        inset 0 1px #fff1;
+    padding: 0.6rem;
+    position: sticky;
+    top: 1.2rem;
+}
+.builder-spine {
+    padding: 0.65rem 0.5rem 1.15rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--line);
+}
+.builder .builder-caption {
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-size: 0.7rem;
+    line-height: 1.5;
+    color: var(--gold);
+    font-weight: 800;
+}
+.builder-caption svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    filter: drop-shadow(0 0 6px #ffca8744);
+}
+.builder-spine strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font: 400 1.5rem/1.13 var(--serif);
+    color: var(--pale);
+    margin-top: 0.6rem;
+}
+.builder-rail [role='navigation'] {
+    display: grid;
+    gap: 0.16rem;
+}
+.builder-rail button,
+.editor-sections button {
+    display: flex;
+    align-items: center;
+    min-height: 43px;
+    gap: 0.75rem;
+    font-size: 0.9rem;
+    font-weight: 650;
+    border-radius: 0.42rem;
+    padding: 0.56rem 0.72rem;
+    color: var(--muted);
+    border: 1px solid transparent;
+    text-align: left;
+}
+.builder-rail button small {
+    margin-left: auto;
+    font-size: 0.8rem;
+    color: inherit;
+}
+.builder-rail button:hover,
+.editor-sections button:hover {
+    background: var(--wash);
+    color: var(--pale);
+}
+.builder-rail button[aria-current],
+.editor-sections button[aria-pressed='true'] {
+    color: var(--gold);
+    border-color: var(--trim);
+    background: linear-gradient(105deg, #f9bd7540, #efc28b0c);
+    box-shadow: inset 2px 0 var(--gold);
+}
+.builder-rail button[aria-current] svg {
+    filter: drop-shadow(0 0 6px #ffc87660);
+}
+.builder-rail p {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    border-top: 1px solid var(--line);
+    padding: 0.9rem 0.54rem 0.65rem;
+    margin-top: 0.55rem;
+    font-size: 0.79rem;
+}
+.builder-rail p svg {
+    width: 1.05rem;
+    color: var(--lilac);
+}
+.builder .builder-bottom {
+    margin-top: 1.4rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--line);
+}
+.builder-bottom .outline {
+    margin-left: auto;
+}
+.builder-stage,
+.editor-sections + .editor-sheet,
+.builder-preview-frame > div {
+    animation: unveil 0.24s ease-out;
+}
+.builder .editor-sheet {
+    border: 1px solid var(--line);
+    background: var(--plate);
+    border-radius: 0.85rem;
+    box-shadow:
+        inset 0 1px #ffffff09,
+        0 8px 20px #06071020;
+    padding: clamp(1rem, 2vw, 1.45rem);
+    min-width: 0;
+}
+.builder .editor-sheet h3 {
+    display: flex;
+    gap: 0.62rem;
+    align-items: center;
+    font-size: 1.6rem;
+}
+.builder .editor-sheet h3 svg {
+    color: var(--gold);
+}
+.builder .editor-sheet .panel {
+    box-shadow: none;
+    border: 1px solid #d1bdf41f;
+    border-radius: 0.6rem;
+    background: #0b0b192b;
+    padding: 1rem;
+}
+.builder .editor-sheet details {
+    padding: 0.7rem 1rem;
+}
+.builder details summary {
+    font-size: 0.9rem;
+    color: var(--lilac);
+    font-weight: 650;
+}
+.builder .builder-hint {
+    display: flex;
+    gap: 0.7rem;
+    font-size: 0.86rem;
+    padding: 0.8rem;
+    border-left: 2px solid var(--lilac);
+    background: #d8b5ff09;
+}
+.builder-hint svg {
+    color: var(--lilac);
+}
+/* Illustrated settings */
+.builder-themes {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(0.58rem, 1vw, 0.95rem);
+}
+.builder-themes button {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+    min-height: clamp(8rem, 11vw, 11rem);
+    padding: 0.8rem;
+    border: 1px solid #e5d1ff40;
+    border-radius: 0.68rem;
+    background: var(--panel);
+    box-shadow: 0 8px 24px #04030f40;
+    text-align: left;
+}
+.builder-themes .art,
+.builder-themes button::before {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    transition: transform 0.6s cubic-bezier(0.25, 0.78, 0.26, 1);
+}
+.builder-themes button::before {
+    content: '';
+    z-index: -1;
+    background: linear-gradient(transparent 22%, #0c0b1725 51%, #070613ed 100%);
+}
+.builder-themes strong {
+    font: 500 clamp(1.15rem, 1.57vw, 1.48rem)/1.02 var(--serif);
+    color: #fff7e2;
+    text-shadow: 0 1px 4px black;
+}
+.builder-themes button[aria-pressed='true'] {
+    outline: 1px solid var(--gold);
+    outline-offset: 3px;
+    border-color: var(--gold);
+    box-shadow: 0 4px 24px #ffc2672b;
+}
+.builder-themes button > svg {
+    position: absolute;
+    width: 1.6rem;
+    height: 1.6rem;
+    top: 0.62rem;
+    right: 0.62rem;
+    background: var(--gold);
+    color: var(--ink);
+    border-radius: 50%;
+    padding: 0.23rem;
+    stroke-width: 2.4;
+    box-shadow: 0 2px 8px #0706179a;
+}
+.builder-themes button:hover .art {
+    transform: scale(1.1);
+}
+.builder .builder-sources {
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: -0.34rem;
+}
+.builder .builder-sources button svg {
+    color: var(--gold);
+}
+.builder .builder-sources button:last-child {
+    margin-left: auto;
+}
+.builder-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.2rem;
+}
+.builder .builder-preview {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 75% 35%, #482c56a1, transparent 65%), linear-gradient(35deg, #151724, #23233b);
+    border-color: var(--trim);
+}
+.builder-preview::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background:
+        radial-gradient(circle at 70% 53%, #f7d69f75 0.75px, transparent 1.2px) 0 0 / 137px 91px,
+        radial-gradient(circle at 28% 22%, #e8d6fe66 0.6px, transparent 1px) 0 0 / 76px 57px;
+    mask-image: linear-gradient(to left, black, transparent);
+}
+.builder-preview::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 84%;
+    aspect-ratio: 1;
+    right: -17%;
+    top: -12%;
+    border-radius: 50%;
+    border: 1px solid #f7dea31a;
+    box-shadow:
+        0 0 0 1.1rem #dad1ff07,
+        0 0 0 1.15rem #f7dea310,
+        0 0 0 4.35rem #dad1ff03,
+        0 0 0 4.45rem #f7dea310;
+}
+.builder .builder-preview-top {
+    justify-content: space-between;
+}
+.builder .builder-preview-top button {
+    min-height: 35px;
+    min-width: 35px;
+    padding: 0.25rem;
+}
+.builder .builder-preview h3 {
+    font-size: 2rem;
+    margin-top: -0.65rem;
+}
+.builder-preview-frame {
+    position: relative;
+    padding: 0.85rem 0 1.2rem;
+}
+.builder-preview-frame button[aria-label^='Edit map'] {
+    position: absolute;
+    z-index: 3;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 0;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: 0.84rem;
+    font-weight: 700;
+    padding: 0.55rem 0.94rem;
+    white-space: nowrap;
+    border-radius: 0.44rem;
+    border: 1px solid var(--trim);
+    background: #171622;
+    color: var(--gold);
+    box-shadow: 0 4px 14px #08091377;
+}
+.builder-preview-frame button[aria-label^='Edit map']:hover {
+    border-color: var(--gold);
+}
+.builder .builder-preview p {
+    font: italic 1.32rem/1.22 var(--serif);
+    color: var(--pale);
+    border-top: 1px solid var(--line);
+    padding-top: 0.86rem;
+}
+.builder .builder-stats,
+.builder .builder-readout,
+.builder .chapter-landmarks {
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+}
+.builder :is(.builder-stats, .builder-readout, .chapter-landmarks) span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+.builder :is(.builder-stats, .builder-readout, .chapter-landmarks) svg {
+    width: 1.02rem;
+    height: 1.02rem;
+    color: var(--gold);
+}
+/* Focused record editing */
+.builder .editor-sections {
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+.builder .editor-sections button {
+    gap: 0.5rem;
+}
+.builder .editor-sections small {
+    color: inherit;
+}
+.builder .editor-list-head > span {
+    flex: 1;
+    color: var(--muted);
+}
+.builder .editor-list-head .outline {
+    white-space: nowrap;
+}
+.builder .editor-list-head select {
+    flex: 1;
+    width: 0;
+    text-overflow: ellipsis;
+}
+.builder .editor-remove {
+    color: #f4aea4;
+    justify-self: start;
+    align-self: end;
+}
+.builder .editor-remove:hover {
+    background: #72404345;
+}
+.builder .editor-activity {
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+}
+.builder .editor-activity h3 {
+    text-transform: capitalize;
+    margin-bottom: 0.8rem;
+}
+.builder .builder-rule {
+    flex-wrap: wrap;
+    color: var(--gold);
+}
+.builder-rule strong {
+    color: var(--mint);
+}
+.builder-rule small {
+    margin-left: auto;
+}
+.builder .chapter-landmarks span[data-present='true'] svg {
+    color: var(--mint);
+}
+.builder .chapter-landmarks button {
+    margin-left: auto;
+    border: 1px solid var(--line);
+}
+.chapter-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1rem;
+}
+.builder .chapter-choices .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.builder .fields label.setting {
+    text-transform: capitalize;
+}
+.builder .fields fieldset {
+    grid-column: 1/-1;
+}
+.builder fieldset legend {
+    font: 400 1.55rem var(--serif);
+    padding: 1rem 0;
+}
+/* Cartography workspace */
+.builder-regions {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+    gap: 1rem;
+}
+.builder-workbench {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 32%);
+    align-items: start;
+    gap: 1rem;
+}
+.builder-canvas {
+    min-width: 0;
+    padding: 0.7rem 1rem 1rem;
+    border: 1px solid var(--trim);
+    border-radius: 0.8rem;
+    background: linear-gradient(135deg, #27253a99, #161321);
+}
+.builder .builder-readout {
+    font-variant-numeric: tabular-nums;
+    min-height: 40px;
+}
+.builder .builder-readout button {
+    color: var(--gold);
+    margin-left: auto;
+}
+.builder-viewport {
+    overflow: auto;
+    min-width: 0;
+    max-height: 68vh;
+    padding: 1.3rem 0.2rem 2rem;
+    scrollbar-width: thin;
+}
+.builder-viewport[data-zoom='true'] .board {
+    min-width: max(140%, 40rem);
+}
+.builder-viewport .square {
+    cursor: crosshair;
+}
+.builder-viewport .square:focus-visible {
+    z-index: 7;
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
+}
+.builder .builder-palette {
+    padding: 1rem;
+    gap: 0.85rem;
+}
+.builder-modes,
+.builder-brushes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.3rem;
+}
+.builder-brushes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.42rem;
+}
+.builder :is(.builder-modes, .builder-brushes) button {
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+    gap: 0.4rem;
+    padding: 0.6rem 0.16rem;
+    border: 1px solid transparent;
+    border-radius: 0.42rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 650;
+}
+.builder .builder-brushes button {
+    background: #110f20a1;
+    border-color: #e1c9ff20;
+    color: var(--pale);
+}
+.builder-brushes button svg {
+    color: var(--lilac);
+    height: 1.35rem;
+    width: 1.35rem;
+}
+.builder :is(.builder-modes, .builder-brushes) button:is(:hover, [aria-pressed='true']) {
+    color: var(--gold);
+    border-color: var(--trim);
+    background: #eaba7c17;
+}
+.builder :is(.builder-modes, .builder-brushes) button[aria-pressed='true'] svg {
+    color: var(--gold);
+    filter: drop-shadow(0 0 5px #f1b56999);
+}
+.builder .builder-palette p {
+    font-size: 0.85rem;
+    border-top: 1px solid var(--line);
+    padding-top: 0.8rem;
+}
+.builder .builder-palette strong {
+    color: var(--gold);
+}
+.builder .builder-seed input {
+    min-width: 0;
+}
+.builder .builder-generation {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.7rem;
+}
+.builder .builder-generation + button {
+    margin-top: 0.8rem;
+}
+.builder .terrain-preview {
+    max-width: 710px;
+    padding: 1rem 0.2rem;
+    justify-self: center;
+    width: 100%;
+}
+.builder .editor-sheet .row {
+    flex-wrap: wrap;
+}
+.builder .builder-mix-source label {
+    background: #15132199;
+    padding: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    cursor: pointer;
+}
+.builder .builder-mix-source label:has(input:checked) {
+    background: #efbd7815;
+    border-color: var(--trim);
+    color: var(--gold);
+}
+.builder .builder-mix-source {
+    align-items: stretch;
+}
+
+@media (max-width: 1120px) {
+    .builder .builder-layout {
+        grid-template-columns: 12.3rem minmax(0, 1fr);
+        gap: 1.35rem;
+    }
+    .builder-split {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .builder .editor-sheet {
+        padding: 1rem;
+    }
+    .builder-themes button {
+        padding: 0.6rem;
+    }
+    .builder-workbench {
+        grid-template-columns: minmax(0, 1fr) 17rem;
+    }
+    .builder .builder-palette {
+        padding: 0.7rem;
+    }
+    .builder .builder-brushes button {
+        padding: 0.44rem 0.16rem;
+    }
+}
+@media (max-width: 960px) {
+    .builder .builder-rail {
+        display: none;
+    }
+    .builder .builder-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.1rem;
+    }
+    .builder .builder-jump {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        color: var(--gold);
+    }
+    .builder .builder-jump select {
+        font-weight: 700;
+        background: var(--plate);
+        border-color: var(--trim);
+    }
+    .builder .builder-top {
+        padding-bottom: 1.05rem;
+        margin-bottom: 1rem;
+    }
+    .builder .builder-sources {
+        flex-wrap: wrap;
+    }
+}
+@media (max-width: 740px) {
+    .builder .builder-top {
+        gap: 0.8rem;
+    }
+    .builder .builder-tools {
+        gap: 0.35rem;
+    }
+    .builder h1 {
+        font-size: 2.2rem;
+    }
+    .builder .builder-heading {
+        margin-bottom: 1rem;
+    }
+    .builder .builder-split,
+    .builder-workbench {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .builder-themes {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0.7rem;
+    }
+    .builder-themes button {
+        grid-column: span 2;
+        min-height: 6.5rem;
+    }
+    .builder-themes button:nth-child(n + 4) {
+        grid-column: span 3;
+        min-height: 5rem;
+    }
+    .builder .builder-sources button:last-child {
+        margin-left: 0;
+    }
+    .builder .builder-sources {
+        gap: 0.35rem;
+    }
+    .builder .builder-sources button {
+        font-size: 0.83rem;
+        padding: 0.42rem 0.3rem;
+    }
+    .builder .builder-preview-top button {
+        min-width: 40px;
+        min-height: 40px;
+    }
+    .builder-regions {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.65rem;
+    }
+    .builder-regions label:nth-child(2) {
+        grid-column: 1/-1;
+        grid-row: 2;
+    }
+    .builder .builder-brushes {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .builder .builder-modes button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.3rem;
+    }
+    .builder .builder-readout {
+        gap: 0.4rem;
+    }
+    .builder .builder-canvas {
+        padding: 0.4rem 0.7rem 0.75rem;
+    }
+    .builder-viewport {
+        padding: 0.8rem 0.2rem 1.65rem;
+    }
+    .builder .builder-generation {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .builder .editor-list-head {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 0.5rem;
+    }
+    .builder .editor-list-head select {
+        width: 100%;
+    }
+    .builder .editor-list-head .outline {
+        grid-column: 1/-1;
+    }
+    .builder .editor-list-head span {
+        grid-column: 1/-1;
+    }
+    .builder .editor-sections button {
+        font-size: 0.84rem;
+        padding: 0.5rem 0.6rem;
+    }
+    .builder .builder-bottom button {
+        font-size: 0.83rem;
+    }
+}
+@media (max-width: 480px) {
+    .builder :is(.builder-top, .builder-tools) {
+        width: 100%;
+    }
+    .builder .builder-tools {
+        justify-content: space-between;
+    }
+    .builder .builder-tools :is(.primary, .outline) {
+        font-size: 0.86rem;
+        gap: 0.42rem;
+        padding-inline: 0.7rem;
+        flex: 1;
+    }
+    .builder .builder-tools button:not(.outline, .primary) {
+        padding-inline: 0.3rem;
+        min-width: 36px;
+    }
+    .builder .builder-tools svg {
+        width: 1.04rem;
+    }
+    .builder .builder-brushes {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .builder .builder-modes button {
+        display: grid;
+    }
+    .builder .fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .builder .builder-brushes button,
+    .builder .builder-modes button {
+        font-size: 0.78rem;
+    }
+    .builder .builder-stats {
+        gap: 0.4rem 0.7rem;
+    }
+    .builder .builder-stats span {
+        font-size: 0.76rem;
+    }
+}
+
+.builder button.outline:not(:focus-visible) {
+    outline: none;
+}
+.builder .builder-shortcuts {
+    font-size: 0.78rem;
+    color: var(--lilac);
+}
+.builder .builder-rail button[aria-current]:focus-visible,
+.builder .builder-themes button:focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: 4px;
+}
+@media (pointer: coarse) {
+    .builder-shortcuts {
+        display: none;
+    }
+}
