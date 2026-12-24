@@ -40,6 +40,10 @@ class Player:
         self.notifications = 0
         self.last_signal = 0
         self.reader = None
+        self.refreshes = []
+        self.refresh_task = None
+        self.reconcile = False
+        self.body_bytes = 0
 
     async def csrf(self):
         async with self.http.get(APP, headers={'Accept': 'text/html'}) as r:
@@ -50,7 +54,9 @@ class Player:
     async def post(self, path, data):
         async with self.http.post(APP + path, json=data) as response:
             response.raise_for_status()
-            return await response.json()
+            payload = await response.read()
+            self.body_bytes += len(payload)
+            return json.loads(payload)
 
     async def login(self):
         await self.csrf()
@@ -84,6 +90,29 @@ class Player:
                 raise RuntimeError('Nonempty private invalidation')
             self.notifications += 1
             self.last_signal = NOW()
+            if self.reconcile and not self.refresh_task:
+                self.refresh_task = asyncio.create_task(self.refresh())
+
+    async def refresh(self):
+        while True:
+            since = self.last_signal
+            await asyncio.sleep(.075)
+            prior = self.notifications
+            async with self.http.get(APP+self.path) as response:
+                response.raise_for_status()
+                payload = await response.read()
+                self.body_bytes += len(payload)
+                self.check(json.loads(payload))
+                self.refreshes.append(NOW()-since)
+            if self.notifications == prior:
+                self.refresh_task = None
+                return
+
+    async def reconnect(self, game):
+        self.reader.cancel()
+        await asyncio.gather(self.reader, return_exceptions=True)
+        await self.socket.close()
+        await self.subscribe(game)
 
     async def command(self, action):
         response = await self.post(self.path + '/command', dict(nonce=secrets.token_hex(16), epoch=1, action=action))
@@ -119,6 +148,9 @@ class Player:
             return signal-since, NOW()-since
 
     async def close(self):
+        if self.refresh_task:
+            self.refresh_task.cancel()
+            await asyncio.gather(self.refresh_task, return_exceptions=True)
         if self.reader:
             self.reader.cancel()
             await asyncio.gather(self.reader, return_exceptions=True)
@@ -127,7 +159,7 @@ class Player:
         await self.http.close()
 
 
-async def run(db, count, regions, rounds):
+async def run(db, count, regions, rounds, active, reconnect):
     tag = secrets.token_hex(6)
     password = secrets.token_hex(24)
     hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=4)).decode()
@@ -148,7 +180,9 @@ async def run(db, count, regions, rounds):
         tiles = ['Floor']*192
         tiles[98] = 'Camp'
         blueprint = dict(theme=0, seed=42, regions=[dict(name=f'Region {i}', tiles=tiles) for i in range(regions)],
-                         classes=['Explorer'], settings=dict(sight=5), rules=[], intro='Start', enemy='Warden', objective='Explore', guide='East')
+                         classes=['Explorer'], settings=dict(sight=5, living=dict(residents=[
+                             dict(name=f'Keeper {i}', faction='Guild', region=i, home=100, work=101,
+                                  routine='Day', important=True, sight=4) for i in range(regions)])), rules=[], intro='Start', enemy='Warden', objective='Explore', guide='East')
         host = players[0]
         game = await host.post('/games', dict(title='Local concurrency trial', visibility='Private', capacity=0, blueprint=blueprint))
         host.path = f'/games/{game}'
@@ -166,6 +200,9 @@ async def run(db, count, regions, rounds):
         for i in range(0,count,50):
             await asyncio.gather(*(p.subscribe(game) for p in players[i:i+50]))
         print('Private subscriptions',count,flush=True)
+        for p in players:
+            p.reconcile = active
+            p.body_bytes = 0
         durations = []
         start = NOW()
         for tick in range(rounds):
@@ -183,6 +220,15 @@ async def run(db, count, regions, rounds):
             await asyncio.sleep(4)
             while NOW() - max(p.last_signal for p in players) < 3:
                 await asyncio.sleep(.25)
+        for p in players:
+            p.reconcile = False
+        await asyncio.gather(*(p.refresh_task for p in players if p.refresh_task))
+        refreshes = [r for p in players for r in p.refreshes]
+        reconnect_seconds = None
+        if reconnect:
+            reconnect_start = NOW()
+            await asyncio.gather(*(p.reconnect(game) for p in players))
+            reconnect_seconds = round(NOW()-reconnect_start, 2)
         marker = 'Notice-'+secrets.token_hex(6)
         since = NOW()
         await host.post(host.path+'/controls', dict(reason='Synthetic concurrency test',change=dict(kind='Tell',text=marker)))
@@ -197,7 +243,10 @@ async def run(db, count, regions, rounds):
                               elapsed_seconds=round(elapsed,2), moves_per_second=round(len(durations)/elapsed,2),
                               step=distribution(durations), broadcast=distribution([s for s,_ in signals]),
                               confirmed_view=distribution([v for _,v in signals]), verified_receipts=receipts,
-                              verified_notices=len(signals))), flush=True)
+                              verified_notices=len(signals), refreshes=len(refreshes),
+                              refresh=distribution(refreshes) if refreshes else None,
+                              reconnect_seconds=reconnect_seconds,
+                              mean_step_and_refresh_bytes=sum(p.body_bytes for p in players)//len(durations))), flush=True)
     finally:
         await asyncio.gather(*(p.close() for p in players),return_exceptions=True)
 
@@ -207,6 +256,8 @@ if __name__ == '__main__':
     parser.add_argument('--players', type=int, default=500)
     parser.add_argument('--regions', type=int, choices=range(1,9), default=1)
     parser.add_argument('--rounds', type=int, default=10)
+    parser.add_argument('--refresh', action='store_true', help='Coalesce live HTTP reads like the browser')
+    parser.add_argument('--reconnect', action='store_true', help='Resubscribe the entire group before the notice')
     args = parser.parse_args()
     url = os.environ['DATABASE_URL']
     parsed = urlparse(url)
@@ -215,4 +266,4 @@ if __name__ == '__main__':
     if not 1 <= args.players <= 2000 or args.rounds < 1:
         parser.error('Choose a valid local trial size')
     with psycopg.connect(url) as connection:
-        asyncio.run(run(connection, args.players,args.regions,args.rounds))
+        asyncio.run(run(connection, args.players,args.regions,args.rounds,args.refresh,args.reconnect))

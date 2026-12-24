@@ -12,9 +12,9 @@ struct Access {
 }
 
 type Revision = (u64, String);
-type Readers = HashMap<Revision, Weak<OnceCell<Game>>>;
+type Readers = HashMap<Revision, Weak<OnceCell<Option<Game>>>>;
 
-fn readers(revision: Revision) -> Arc<OnceCell<Game>> {
+fn readers(revision: Revision) -> Arc<OnceCell<Option<Game>>> {
     static ACTIVE: LazyLock<Mutex<Readers>> = LazyLock::new(Mutex::default);
     let mut active = ACTIVE.lock().unwrap();
     if let Some(cell) = active.get(&revision).and_then(Weak::upgrade) {
@@ -29,34 +29,32 @@ fn readers(revision: Revision) -> Arc<OnceCell<Game>> {
 pub(super) async fn view(id: u64, user: &User) -> laravel::Result<Json<Value>> {
     let uid = user.id;
     let generation = user.generation;
-    let access = db::query!(
-        "SELECT g.xmin::text AS version, (s.status='dm' OR s.powers IS NOT NULL) AS director
+    for _ in 0..3 {
+        let access = db::query!(
+            "SELECT g.xmin::text AS version, (s.status='dm' OR s.powers IS NOT NULL) AS director
          FROM games g JOIN seats s ON s.game=g.id JOIN users u ON u.id=s.player
          WHERE g.id={id} AND u.id={uid} AND u.generation={generation}
          AND NOT u.suspended AND s.status IN ('dm','player')"
-    )
-    .select_one_as::<Access>()
-    .await?
-    .ok_or_else(|| laravel::abort(404))?;
-    let version = &access.version;
-    let cell = readers((id, version.clone()));
-    let shared = cell
+        )
+        .select_one_as::<Access>()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+        let version = &access.version;
+        let cell = readers((id, version.clone()));
+        let shared = cell
         .get_or_try_init(async || {
             db::query!("SELECT g.*, NULL::text AS seat, NULL::jsonb AS grants FROM games g WHERE id={id} AND g.xmin::text={version}")
                 .select_one_as::<Game>()
-                .await?
-                .ok_or_else(|| laravel::abort(409))
+                .await
         })
-        .await;
-    if let Ok(g) = shared {
-        let mut view = frame(g, user, now())?;
-        view.0["manager"] = json!(access.director || g.admin(user));
-        return Ok(view);
+        .await?;
+        if let Some(g) = shared {
+            let mut view = frame(g, user, now())?;
+            view.0["manager"] = json!(access.director || g.admin(user));
+            return Ok(view);
+        }
     }
-    // A concurrent writer may already have replaced the observed version.
-    let game = Game::read(id, user).await?;
-    if !game.allows() {
-        return Err(laravel::abort(404));
-    }
-    frame(&game, user, now())
+    // A writer won each read race. Signal the client to retry instead of
+    // opening a new database query for every waiter on the stale revision.
+    Err(laravel::abort_with(409, "World advanced. Refresh your view."))
 }

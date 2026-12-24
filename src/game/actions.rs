@@ -119,22 +119,24 @@ impl World {
                 if map.tiles[to] == Tile::Grove {
                     a.ready += 200
                 }
-                let followers: Vec<_> = self
-                    .actors
-                    .iter()
-                    .filter(|(uid, b)| {
-                        b.follow == Some(id)
-                            && b.party == party
-                            && party.is_some()
-                            && b.region == region
-                            && b.ready <= now
-                            && distance(b.at, pos) <= 2
-                            && self.fight(**uid).is_none()
-                            && b.hp > 0
-                            && b.online(now)
-                    })
-                    .filter_map(|(uid, b)| b.stance.formation.step(map, b.at, pos, to).map(|next| (*uid, next)))
-                    .collect();
+                let followers: Vec<_> = if party.is_none() {
+                    Vec::new()
+                } else {
+                    self.actors
+                        .iter()
+                        .filter(|(uid, b)| {
+                            b.follow == Some(id)
+                                && b.party == party
+                                && b.region == region
+                                && b.ready <= now
+                                && distance(b.at, pos) <= 2
+                                && self.fight(**uid).is_none()
+                                && b.hp > 0
+                                && b.online(now)
+                        })
+                        .filter_map(|(uid, b)| b.stance.formation.step(map, b.at, pos, to).map(|next| (*uid, next)))
+                        .collect()
+                };
                 for (uid, next) in followers {
                     let follower = self.actors.get_mut(&uid).unwrap();
                     let map = &self.regions[region];
