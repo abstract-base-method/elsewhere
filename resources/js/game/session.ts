@@ -1,3 +1,4 @@
+import type { Channel } from './audiences';
 import type { Available, Departure } from './adventure';
 import type { CharacterAction, Build, RosterFrame } from './characters';
 import type { Life, Order } from './Society';
@@ -96,4 +97,4 @@ export type Action =
     | { kind: 'Party' | 'Follow'; leader: number | null }
     | { kind: 'Duel' | 'Assist'; target: number }
     | { kind: 'Roll'; count: number; faces: number; share: boolean }
-    | { kind: 'Speak'; channel: string | { Direct: number } | { Letter: number }; text: string };
+    | { kind: 'Speak'; channel: Channel; text: string };

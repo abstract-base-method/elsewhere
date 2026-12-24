@@ -1,3 +1,4 @@
+import { audiences, type Channel } from './audiences';
 import { useRef, useState, type FormEvent } from 'react';
 import { Send, SquareSlash, Flag, BookOpen, ArrowUp } from 'lucide-react';
 import type { View } from './session';
@@ -5,30 +6,19 @@ import type { Tool } from './PlayTools';
 
 export function Journal({
     view,
-    focus,
-    dest,
-    address,
     speak,
     open,
 }: {
     view: View;
-    focus: number;
-    dest: string;
-    address: (channel: string) => void;
-    speak: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+    speak: (event: FormEvent<HTMLFormElement>, channel: Channel | undefined) => Promise<void>;
     open: (tool: Tool) => void;
 }) {
     const log = useRef<HTMLDivElement>(null);
     const [reading, scroll] = useState(false);
     const { actor } = view;
-    const channels = [
-        ...(view.life.allow_local ? ['Local', 'Whisper', 'Shout'] : []),
-        ...(view.life.allow_party ? ['Party'] : []),
-        ...(view.global ? ['Global'] : []),
-    ];
-    const visibleIds = new Set(view.others.map((o) => o.id));
-    const contacts = [...view.others, ...view.life.addresses.filter((person) => !visibleIds.has(person.id))];
-
+    const [dest, address] = useState('Local-' + actor.region);
+    const choices = audiences(view);
+    const channel = choices.get(dest)?.channel;
     return (
         <section id="journal" className="journal">
             <div className="row">
@@ -59,39 +49,24 @@ export function Journal({
                 ))}
                 {!actor.journal.length && <p>Your discoveries and messages will appear here.</p>}
             </div>
-            <form key={focus} className="composer" onSubmit={(e) => void speak(e)}>
+            <form className="composer" onSubmit={(e) => void speak(e, channel)}>
                 <div className="row">
                     <select
                         name="audience"
                         aria-label="Audience"
-                        value={dest}
+                        value={channel ? dest : ''}
                         onChange={(e) => address(e.target.value)}
                     >
-                        {!view.life.allow_local && (
-                            <option disabled value="Local">
-                                Choose a channel
+                        {!channel && (
+                            <option disabled value="">
+                                Choose an audience
                             </option>
                         )}
-                        {channels.map((c) => (
-                            <option key={c}>{c}</option>
+                        {[...choices].map(([id, choice]) => (
+                            <option key={id} value={id}>
+                                {choice.label}
+                            </option>
                         ))}
-                        {view.life.radio && view.life.frequency > 0 && (
-                            <option value="Radio">Radio {view.life.frequency}</option>
-                        )}
-                        {view.life.telepathy && actor.party && <option>Telepathy</option>}
-                        {view.life.ooc && <option value="OutOfCharacter">Out of character</option>}
-                        {view.life.letters &&
-                            contacts.map((o) => (
-                                <option key={'letter' + o.id} value={'!' + o.id}>
-                                    Letter · {o.name}
-                                </option>
-                            ))}
-                        {view.life.allow_direct &&
-                            view.others.map((o) => (
-                                <option value={'@' + o.id} key={o.id}>
-                                    {o.name}
-                                </option>
-                            ))}
                     </select>
                     <button
                         type="button"
