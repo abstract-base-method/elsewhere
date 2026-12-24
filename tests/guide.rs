@@ -9,6 +9,8 @@ async fn guide_limits_the_entire_search_corpus(app: Application) -> laravel::Res
         .acting_as(&player)
         .await
         .assert_ok()
+        .assert_header_contains("cache-control", "no-store")
+        .assert_header_contains("referrer-policy", "no-referrer")
         .assert_see("Your first expedition")
         .assert_dont_see("Building a world")
         .assert_dont_see("Directing a session")
