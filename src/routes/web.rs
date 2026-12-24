@@ -1,5 +1,6 @@
 use crate::http::handlers::art;
 use crate::http::handlers::games;
+use crate::http::handlers::story;
 use crate::http::handlers::{controls, play};
 use crate::http::handlers::{session, welcome};
 use laravel::{http::middleware::Throttle, prelude::*};
@@ -34,5 +35,10 @@ pub fn routes(route: &mut Router) {
     route
         .post("/games/{id}/art", art::store)
         .middleware(Throttle::per_minute(10));
+    route.get("/story", story::show);
+    route.post("/story", story::update).middleware(Throttle::per_minute(10));
+    route
+        .post("/story/prompt", story::generate)
+        .middleware(Throttle::per_minute(6));
     route.fallback(async || laravel::abort(404));
 }

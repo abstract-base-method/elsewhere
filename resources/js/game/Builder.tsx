@@ -1,3 +1,4 @@
+import { Prompt } from './Story';
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Download, Plus, Trash2 } from 'lucide-react';
 import { request } from '../connection';
@@ -148,6 +149,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                             />
                         </label>
                     </div>
+                    <Prompt purpose="Builder" accept={(intro) => change({ intro })} />
                     <div className="fields">
                         <label>
                             World name

@@ -1,3 +1,4 @@
+import { Connection } from '../game/Story';
 import { Controls, AdminPage } from '../game/Controls';
 import { useState, useEffect } from 'react';
 import { Plus, ArrowRight, Users, Compass } from 'lucide-react';
@@ -140,7 +141,9 @@ export default function Atlas(user: Viewer) {
     const id = Number(query.get('game'));
     return (
         <Shell title="Atlas" user={user}>
-            {query.has('admin') && user.role === 'admin' ? (
+            {query.has('story') ? (
+                <Connection />
+            ) : query.has('admin') && user.role === 'admin' ? (
                 <AdminPage user={user} />
             ) : query.has('controls') ? (
                 <Controls admin={user.role === 'admin'} game={Number(query.get('controls'))} />

@@ -1,0 +1,163 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { request } from '../connection';
+
+type Mode = 'Off' | 'Managed' | 'Personal';
+interface Profile {
+    mode: Mode;
+    endpoint: string | null;
+    model: string | null;
+    tokens: number;
+    allowed: string[];
+    managed: boolean;
+}
+export function Connection() {
+    const [profile, set] = useState<Profile>(),
+        [mode, choose] = useState<Mode>('Off'),
+        [status, note] = useState('');
+    useEffect(() => {
+        request<Profile>('/story')
+            .then((p) => {
+                set(p);
+                choose(p.mode);
+            })
+            .catch((e) => note(String(e)));
+    }, []);
+    async function save(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        const form = Object.fromEntries(new FormData(e.currentTarget));
+        try {
+            await request('/story', { ...form, mode });
+            location.assign('/atlas?story');
+        } catch (e) {
+            note(String(e));
+        }
+    }
+    return (
+        <div className="stack">
+            <div className="eyebrow">Account settings</div>
+            <h1>Storyteller</h1>
+            <p>
+                Personal prompts use your connection. Shared narration uses the world owner’s connection. Changing modes
+                removes stored credentials. All gameplay works with narration off.
+            </p>
+            {profile && (
+                <form className="stack panel" onSubmit={save}>
+                    <h2>{profile.tokens.toLocaleString()} tokens used</h2>
+                    <label>
+                        Connection
+                        <select value={mode} onChange={(e) => choose(e.target.value as Mode)}>
+                            <option value="Off">Disabled</option>
+                            {profile.managed && <option value="Managed">App managed · metered</option>}
+                            <option value="Personal">My OpenResponses provider</option>
+                        </select>
+                    </label>
+                    {mode === 'Personal' && (
+                        <>
+                            <label>
+                                Approved endpoint
+                                <select name="endpoint" defaultValue={profile.endpoint ?? ''} required>
+                                    <option disabled value="">
+                                        Choose an approved server
+                                    </option>
+                                    {profile.allowed.map((url) => (
+                                        <option key={url}>{url}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            {!profile.allowed.length && <p>Ask your server admin to allow a provider URL.</p>}
+                            <label>
+                                Model
+                                <input name="model" required defaultValue={profile.model ?? ''} />
+                            </label>
+                            <label>
+                                API key
+                                <input type="password" name="key" autoComplete="off" required />
+                            </label>
+                        </>
+                    )}
+                    <button className="primary">Save connection</button>
+                </form>
+            )}
+            {status && <p role="alert">{status}</p>}
+        </div>
+    );
+}
+type Purpose = 'Interpret' | 'Builder' | 'World' | 'Personal';
+const labels = {
+    Interpret: 'Describe an action',
+    Builder: 'Draft a journal opening',
+    World: 'Narrate to everyone',
+    Personal: 'Ask for a personal story',
+};
+export function Prompt({
+    purpose,
+    game,
+    accept,
+}: {
+    purpose: Purpose;
+    game?: number;
+    accept?: (text: string) => void;
+}) {
+    const [text, set] = useState(''),
+        [pending, wait] = useState(false),
+        [error, fail] = useState('');
+    async function ask(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        wait(true);
+        fail('');
+        set('');
+        try {
+            const reply = await request<{ text: string }>('/story/prompt', {
+                prompt: new FormData(e.currentTarget).get('prompt'),
+                game,
+                purpose,
+            });
+            set(reply.text);
+        } catch (err) {
+            fail(String(err));
+        } finally {
+            wait(false);
+        }
+    }
+    return (
+        <details className="panel">
+            <summary>{labels[purpose]} · AI</summary>
+            <form className="stack" onSubmit={ask}>
+                <p>
+                    {purpose === 'World'
+                        ? 'Uses the owner’s connection and publishes the result to all players.'
+                        : 'Uses your personal connection.'}
+                </p>
+                <textarea
+                    name="prompt"
+                    placeholder={
+                        purpose === 'Interpret' ? 'Move north, take cover or use supplies…' : 'Describe the moment…'
+                    }
+                    required
+                    maxLength={800}
+                />
+                <button className="outline" disabled={pending}>
+                    {pending ? 'Thinking…' : labels[purpose]}
+                </button>
+                {error && <p role="alert">{error}</p>}
+                {text && (
+                    <>
+                        <p>{text}</p>
+                        {accept && (
+                            <button
+                                type="button"
+                                className="primary"
+                                onClick={() => {
+                                    accept(text);
+                                    set('');
+                                }}
+                            >
+                                Use suggestion
+                            </button>
+                        )}
+                    </>
+                )}
+            </form>
+        </details>
+    );
+}

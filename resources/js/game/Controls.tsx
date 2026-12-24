@@ -1,3 +1,4 @@
+import { Prompt } from './Story';
 import { ArtLibrary } from './Art';
 import { useState, useEffect, type FormEvent } from 'react';
 import { request, type Viewer } from '../connection';
@@ -194,6 +195,7 @@ export function Controls({ game, admin }: { game: number; admin: boolean }) {
                 )}
             </div>
             <ArtLibrary id={game} admin={admin} />
+            <Prompt purpose="World" game={game} />
             <h2>Live interventions</h2>
             <p>Select a destination on the original blueprint, then place a tile or move a character.</p>
             <div className="columns">
