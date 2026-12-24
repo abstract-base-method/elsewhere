@@ -22,18 +22,18 @@
     padding: 0.52rem 0.78rem;
     border: 1px solid var(--line);
     border-radius: 6px;
-    background: #17252885;
+    background: #222137ac;
 }
 .bar button:hover,
 .bar a:hover,
 .bar button.selected {
     color: var(--gold);
-    background: #282922;
+    background: #373043;
     border-color: var(--gold);
 }
 .panel,
 .worldCard {
-    background: linear-gradient(145deg, #142428, #101a1d);
+    background: linear-gradient(145deg, #201f32, #151626);
     border: 1px solid var(--line);
     border-radius: 0.8rem;
     overflow-wrap: anywhere;

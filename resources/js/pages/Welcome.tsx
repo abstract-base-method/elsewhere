@@ -1,8 +1,10 @@
 import { Head } from '@inertiajs/react';
-import { ArrowRight, ChevronLeft, ChevronRight, KeyRound, Ticket, Compass } from 'lucide-react';
+import { ArrowRight, Castle, Orbit, Cpu, Skull, Sprout, Sparkle, KeyRound, Ticket, Compass } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { request } from '../connection';
 import { Brand, Modal } from '../ui';
+import '../../css/welcome.css';
+const symbols = [Castle, Orbit, Cpu, Skull, Sprout];
 const chapters = [
     ['Fantasy', 'The Sunken Reach', 'Beyond the old bridge, a silent city waits for the return of its last king.'],
     ['Sci-fi', 'Orbital Drift', 'A damaged station is sending a distress call from a planet that has no name.'],
@@ -80,6 +82,7 @@ export default function Welcome({ signedIn }: { signedIn: boolean }) {
         <div className="landing">
             <Head title="Elsewhere · A living world of tabletop adventure" />
             <div key={genre} className={'panorama art art' + slide} />
+            <div className="fireflies" aria-hidden="true" />
             <header>
                 <Brand />
                 <nav>
@@ -94,15 +97,15 @@ export default function Welcome({ signedIn }: { signedIn: boolean }) {
             </header>
             <main className="hero">
                 <div className="eyebrow">
-                    <i />A living tabletop RPG
+                    <Sparkle /> Real-time tabletop RPG
                 </div>
-                <h1>Elsewhere</h1>
-                <p>
-                    Explore together. Forge your own path.
+                <h1>
+                    One world.
                     <br />
-                    Every choice leaves a mark on a shared world.
-                </p>
-                <div className="actions">
+                    <em>Countless paths.</em>
+                </h1>
+                <p>Gather your party, venture into the unknown and shape a shared story with every roll of the dice.</p>
+                <div className="heroActions">
                     <button className="primary" onClick={enter}>
                         {signedIn ? 'Open my atlas' : 'Enter Elsewhere'}
                         <ArrowRight />
@@ -116,28 +119,23 @@ export default function Welcome({ signedIn }: { signedIn: boolean }) {
                 </div>
             </main>
             <footer className="showcase">
-                <div className="story" aria-live="polite">
-                    <span className="eyebrow">{genre}</span>
-                    <h2>{place}</h2>
+                <div className="story" key={genre} aria-live="polite">
+                    <span className="eyebrow">{place}</span>
                     <p>{story}</p>
                 </div>
-                <div className="gallery">
-                    <button className="circle" aria-label="Previous world" onClick={() => setSlide((slide + 4) % 5)}>
-                        <ChevronLeft />
-                    </button>
-                    {chapters.map(([theme, title], i) => (
-                        <button
-                            key={theme}
-                            aria-label={title}
-                            title={title}
-                            aria-pressed={i === slide}
-                            onClick={() => setSlide(i)}
-                            className={'art thumb art' + i}
-                        />
-                    ))}
-                    <button className="circle" aria-label="Next world" onClick={() => setSlide((slide + 1) % 5)}>
-                        <ChevronRight />
-                    </button>
+                <div className="gallery" role="group" aria-label="Preview a setting">
+                    {chapters.map(([theme, title], i) => {
+                        const Symbol = symbols[i];
+                        return (
+                            <button key={theme} title={title} aria-pressed={i === slide} onClick={() => setSlide(i)}>
+                                <i className={'art art' + i} />
+                                <span>
+                                    <Symbol />
+                                    {theme}
+                                </span>
+                            </button>
+                        );
+                    })}
                 </div>
             </footer>
             {mode && (
