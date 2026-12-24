@@ -95,7 +95,7 @@ fn sprite(symbols: impl Iterator<Item = u8>) -> Option<String> {
         });
     }
     let first = pixels.get(..4)?;
-    if pixels.chunks_exact(4).all(|pixel| pixel == first) {
+    if pixels.as_chunks::<4>().0.iter().all(|pixel| pixel == first) {
         return None;
     }
     let mut bytes = Vec::new();
