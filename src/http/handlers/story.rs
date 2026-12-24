@@ -1,5 +1,7 @@
+mod drafts;
 use super::{games::Game, play::notify};
 use crate::{access, config::services::Story, models::User};
+pub use drafts::GridDraft;
 use laravel::config::Section;
 use laravel::{ai, auth::Authenticated, config::ai::OpenAi, crypt, db, prelude::*, time::ToSpan};
 use serde::{Deserialize, Serialize};
@@ -99,6 +101,8 @@ pub enum Purpose {
     World,
     Interpret,
     Builder,
+    MapDraft,
+    SpriteDraft,
 }
 #[laravel::input]
 #[validate(authenticated)]
@@ -119,7 +123,10 @@ pub async fn generate(
     }
     let Prompt { purpose, game, prompt } = input;
     let mut original_epoch = None;
-    let (billing, context) = if let Some(id) = game {
+    let draft = drafts::Draft::for_purpose(purpose);
+    let (billing, context) = if let Some(kind) = draft {
+        (uid, kind.instructions(&user, game).await?)
+    } else if let Some(id) = game {
         let g = Game::read(id, &user).await?;
         original_epoch = Some(g.epoch);
         if purpose == Purpose::World {
@@ -162,9 +169,12 @@ pub async fn generate(
     };
     let p = profile(billing).await?;
     let provider = p.provider;
-    let pending = ai::prompt(format!("{context}\nPlayer request: {prompt}"))
-        .max_tokens(220)
-        .timeout(15.seconds());
+    let pending = if draft.is_some() {
+        ai::agent(context).prompt(prompt).max_tokens(600)
+    } else {
+        ai::prompt(format!("{context}\nPlayer request: {prompt}")).max_tokens(220)
+    }
+    .timeout(15.seconds());
     let pending = match provider {
         Mode::Managed if settings.managed => pending,
         Mode::Personal => {
@@ -209,13 +219,21 @@ pub async fn generate(
         .ok_or_else(|| laravel::abort(500))
     })
     .await?;
+    if let Some(kind) = draft {
+        let response = pending
+            .output::<GridDraft>()
+            .await
+            .map_err(|_| laravel::abort_with(503, "No valid draft was returned. Your work is unchanged."))?;
+        record_usage(receipt, response.usage.total_tokens() as i64).await?;
+        return kind
+            .render(response.output)
+            .map(Json)
+            .ok_or_else(|| laravel::abort_with(502, "The proposed grid did not match the palette or dimensions."));
+    }
     let response = pending
         .await
         .map_err(|_| laravel::abort_with(503, "Narration unavailable. Play can continue."))?;
-    let tokens = response.usage.total_tokens() as i64;
-    db::query!("UPDATE ai_usage SET tokens={tokens} WHERE id={receipt}")
-        .update()
-        .await?;
+    record_usage(receipt, response.usage.total_tokens() as i64).await?;
     let text: String = response.output.chars().take(800).collect();
     if purpose == Purpose::World
         && let Some(id) = game
@@ -236,4 +254,11 @@ pub async fn generate(
         notify(id, None).await;
     }
     Ok(Json(json!({"text":text})))
+}
+
+async fn record_usage(receipt: i64, tokens: i64) -> laravel::Result<()> {
+    db::query!("UPDATE ai_usage SET tokens={tokens} WHERE id={receipt}")
+        .update()
+        .await?;
+    Ok(())
 }
