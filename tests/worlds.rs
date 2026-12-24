@@ -105,6 +105,28 @@ async fn private_game_checks_access_and_replays(app: Application) -> laravel::Re
         .json(json!({"nonce":"enter-owner-code","epoch":1,"action":{"character":"Robin","class":0}}))
         .await
         .assert_ok();
+    // The same committed row can serve multiple readers. Each response has
+    // its own identity, perspective and permissions.
+    for (viewer, own, peer, manager) in [(&owner, "Robin", "Violet", true), (&player, "Violet", "Robin", false)] {
+        app.get(&url)
+            .acting_as(viewer)
+            .await
+            .assert_ok()
+            .assert_json_path("focus", viewer.id)
+            .assert_json_path("manager", manager)
+            .assert_json_path("view.actor.name", own)
+            .assert_json_path("view.others.0.name", peer)
+            .assert_json_missing_path("view.others.0.journal");
+    }
+    // Revoking only the seat must deny access even if the world row is unchanged.
+    let uid = player.id;
+    laravel::db::query!("UPDATE seats SET status='blocked' WHERE game={game} AND player={uid}")
+        .update()
+        .await?;
+    app.get(&url).acting_as(&player).await.assert_not_found();
+    laravel::db::query!("UPDATE seats SET status='player' WHERE game={game} AND player={uid}")
+        .update()
+        .await?;
     let reports = format!("{url}/reports");
     app.post(&reports)
         .acting_as(&owner)

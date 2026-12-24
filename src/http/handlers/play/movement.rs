@@ -47,7 +47,7 @@ pub(super) async fn submit(
     nonce: String,
     actor: Option<u64>,
     destination: Option<usize>,
-) -> laravel::Result<Json<Value>> {
+) -> laravel::Result<Json<Frame>> {
     let line = line(id);
     let (reply, mut receive) = oneshot::channel();
     {
@@ -72,6 +72,11 @@ pub(super) async fn submit(
             result = &mut receive => break result.map_err(|_| laravel::abort(503))??,
             guard = line.writer.lock() => {
                 sleep(Duration::from_millis(16)).await;
+                // Let the rest of a simultaneous crowd join one commit.
+                // Isolated steps keep the short initial window.
+                if line.queued.lock().unwrap().len() >= 8 {
+                    sleep(Duration::from_millis(32)).await;
+                }
                 let mut steps = std::mem::take(&mut *line.queued.lock().unwrap());
                 steps.retain(|s| !s.reply.is_closed());
                 if !steps.is_empty() {
@@ -91,7 +96,7 @@ pub(super) async fn submit(
         }
     };
     let mut response = frame(&snapshot.game, user, snapshot.at)?;
-    response.0["manager"] = json!(snapshot.director || snapshot.game.admin(user));
+    response.0.manager = snapshot.director || snapshot.game.admin(user);
     Ok(response)
 }
 

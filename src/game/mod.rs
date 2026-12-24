@@ -95,6 +95,44 @@ impl Actor {
         self.last_seen + 35000 > now
     }
 }
+// Keep this list separate from Actor. A visible traveler never exposes a private sheet.
+#[derive(Serialize)]
+struct NearbyTraveler {
+    primary: bool,
+    id: Id,
+    at: usize,
+    name: String,
+    party: Option<Id>,
+    hp: u16,
+    cover: bool,
+}
+
+#[derive(Serialize)]
+pub struct Projection {
+    chapter: Value,
+    actor: Value,
+    level: u16,
+    cells: Vec<Option<Tile>>,
+    tactics: Value,
+    heights: Vec<u8>,
+    sight: Vec<bool>,
+    routes: Vec<String>,
+    departures: Option<Vec<Value>>,
+    visited: Vec<usize>,
+    combat: Option<Value>,
+    time: u64,
+    life: Value,
+    weather: String,
+    quest: String,
+    completed: bool,
+    paused: bool,
+    theme: u8,
+    pvp: bool,
+    global: bool,
+    clock: u16,
+    others: Vec<NearbyTraveler>,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct Fight {
     #[serde(default)]
@@ -245,7 +283,12 @@ impl World {
             }
         }
     }
+
     pub fn view(&self, id: Id, bp: &Blueprint, now: u64) -> Outcome<Value> {
+        serde_json::to_value(self.projection(id, bp, now)?).map_err(|_| "Could not serialize the player's view.")
+    }
+
+    pub fn projection(&self, id: Id, bp: &Blueprint, now: u64) -> Outcome<Projection> {
         let a = self.actors.get(&id).ok_or("Create a character first.")?;
         let sight = self.visible(id, bp);
         let map = &self.regions[a.region];
@@ -263,11 +306,29 @@ impl World {
                 }
             })
             .collect();
-        let others: Vec<_> = self
+        let others = self
             .actors
             .iter()
-            .filter(|(uid, b)| **uid != id && a.region == b.region && sight[b.at] && self.discern(id,**uid,now) && self.present(**uid, now, bp))
-            .map(|(uid, b)| json!({"primary":self.owner_of(*uid)==*uid,"id":uid,"at":b.at,"name":b.name,"party":b.party,"hp":b.hp,"cover":b.stance.delegate==Some(id) && !b.online(now) && self.fight(*uid).is_some_and(|n|self.fights[n].queue.front()==Some(uid))}))
+            .filter(|(uid, b)| {
+                **uid != id
+                    && a.region == b.region
+                    && sight[b.at]
+                    && self.discern(id, **uid, now)
+                    && self.present(**uid, now, bp)
+            })
+            .map(|(&uid, b)| NearbyTraveler {
+                primary: self.owner_of(uid) == uid,
+                id: uid,
+                at: b.at,
+                name: b.name.clone(),
+                party: b.party,
+                hp: b.hp,
+                cover: b.stance.delegate == Some(id)
+                    && !b.online(now)
+                    && self
+                        .fight(uid)
+                        .is_some_and(|n| self.fights[n].queue.front() == Some(&uid)),
+            })
             .collect();
         let combat = self.fight(id).map(|n| {
             let f = &self.fights[n];
@@ -278,18 +339,36 @@ impl World {
                 "attack":enemy.map(|e|&e.attack), "abilities":bp.settings.adventure.available(a,bp)
             })
         });
-        let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
-        let mut view = json!({
-            "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level_with(bp),  "cells": cells,
-            "tactics":bp.settings.tactics.player_controls(),"heights":sight.iter().enumerate().map(|(i,seen)|if *seen {map.height(i)} else {0}).collect::<Vec<_>>(),
-            "sight": sight, "routes": routes,"departures":bp.settings.adventure.departures(a), "visited": a.memory.keys().collect::<Vec<_>>(), "combat": combat, "time": self.time,
-            "life": self.life_view(id,a,bp,&sight),
-            "weather": self.weather(bp), "quest": bp.objective, "completed": self.completed,
-            "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,
-            "global": bp.settings.allow_global, "clock": bp.settings.clock_rate
-        });
-        view["others"] = Value::Array(others);
-        Ok(view)
+        let heights = sight
+            .iter()
+            .enumerate()
+            .map(|(i, seen)| if *seen { map.height(i) } else { 0 })
+            .collect();
+        let life = self.life_view(id, a, bp, &sight);
+        Ok(Projection {
+            chapter: self.choices(id, bp),
+            actor: a.sheet(),
+            level: a.level_with(bp),
+            cells,
+            tactics: bp.settings.tactics.player_controls(),
+            heights,
+            sight,
+            routes: self.regions.iter().map(|r| r.name.clone()).collect(),
+            departures: bp.settings.adventure.departures(a),
+            visited: a.memory.keys().copied().collect(),
+            combat,
+            time: self.time,
+            life,
+            weather: self.weather(bp).to_owned(),
+            quest: bp.objective.clone(),
+            completed: self.completed,
+            paused: self.paused,
+            theme: bp.theme,
+            pvp: bp.settings.pvp,
+            global: bp.settings.allow_global,
+            clock: bp.settings.clock_rate,
+            others,
+        })
     }
 
     pub fn tell(&mut self, text: &str) {
