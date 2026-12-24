@@ -33,3 +33,9 @@ Membership, reports, mutes, account status, AI credentials, usage, command recei
 - Roles and DM capabilities are fixed. Fine-grained permission overrides, custom progression trees, comprehensive PvP policies and automated campaign generation are outside the implemented controls.
 - The engine supports the listed tile types, checks and effects. Custom code cannot run. Elevation is visual only. Narration and intent suggestions use AI. Terrain and art creation use the builder and uploaded assets.
 - Each command currently serializes writes to one world row. Journals retain sixty entries per actor. Receipts, snapshots and audit history accumulate in PostgreSQL. Monitor database size, queue throughput and lock contention. No fixed 500-player cap exists. The [capacity check](verification.md) explains the difference between engine coverage and demonstrated network capacity.
+
+## Delivering crowded updates
+
+Movement and heartbeat requests wait briefly for concurrent requests to the same game. One writer takes the database lock, checks each account generation, seat, receipt and epoch and applies accepted commands in order. Invalid moves restore the individual actor. The batch stores accepted receipts and the updated world atomically. A request queue bound protects the server from overload. It limits pending work per process, independently of player capacity.
+
+A Laravel broadcast event carries an empty payload to many private channels. Echo coalesces bursts of read requests. Concurrent reads independently authorize each player, then share deserialization of the exact same PostgreSQL row version while a reader remains active. Each response computes its own visible state.
