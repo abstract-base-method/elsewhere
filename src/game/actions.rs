@@ -19,6 +19,7 @@ pub enum Action {
     Assist { target: Id },
     Duel { target: Id },
     Heartbeat,
+    Leave,
 }
 #[derive(Deserialize, Debug)]
 pub enum Channel {
@@ -36,6 +37,10 @@ impl World {
         let fighting = self.fight(id);
         let a = self.actors.get_mut(&id).ok_or("Create your character.")?;
         a.last_seen = now;
+        if matches!(action, Action::Leave) {
+            a.last_seen = now.saturating_sub(35000);
+            return Ok(());
+        }
         if matches!(action, Action::Heartbeat) {
             return Ok(());
         }
@@ -131,8 +136,10 @@ impl World {
                         Trigger::Discover
                     }
                     Tile::Guide => {
+                        a.ready = now + 3000;
                         a.note(&bp.guide);
                         self.trigger(id, bp, Trigger::Speak);
+                        self.knockouts(bp);
                         return Ok(());
                     }
                     Tile::Gate => {
@@ -170,7 +177,7 @@ impl World {
                     && uid != id
                 {
                     let b = self.actors.get(&uid).ok_or("No nearby party.")?;
-                    if b.party != Some(uid) || b.region != region || distance(b.at, pos) > 1 {
+                    if !b.online(now) || b.party != Some(uid) || b.region != region || distance(b.at, pos) > 1 {
                         return Err("Stand by a party leader.");
                     }
                 }
@@ -250,12 +257,17 @@ impl World {
             }
             Action::Assist { target } | Action::Duel { target } => {
                 let b = self.actors.get(&target).ok_or("Out of reach.")?;
-                if b.region != region || distance(b.at, pos) > 1 || target == id {
+                if !self.present(target, now, bp) || b.region != region || distance(b.at, pos) > 1 || target == id {
                     return Err("Out of reach.");
                 }
                 let attack = matches!(action, Action::Duel { .. });
                 if attack {
-                    if !s.pvp || b.hp == 0 || map.tiles[b.at] == Tile::Camp || map.tiles[pos] == Tile::Camp {
+                    if !s.pvp
+                        || self.fight(target).is_some()
+                        || b.hp == 0
+                        || map.tiles[b.at] == Tile::Camp
+                        || map.tiles[pos] == Tile::Camp
+                    {
                         return Err("Hostility forbidden.");
                     }
                     self.actors.get_mut(&id).unwrap().ready = now + 2000;
@@ -320,7 +332,7 @@ impl World {
                     f.deadline = now + u64::from(s.turn_seconds) * 1000
                 }
             }
-            Action::Heartbeat => {}
+            Action::Heartbeat | Action::Leave => {}
         }
         self.knockouts(bp);
         self.observe(id, bp);

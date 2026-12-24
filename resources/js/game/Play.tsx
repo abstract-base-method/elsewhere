@@ -63,7 +63,7 @@ type Action =
     | { kind: 'Move'; to: number }
     | { kind: 'Travel'; region: number }
     | { kind: 'Inspect' | 'Interact'; at: number }
-    | { kind: 'Strike' | 'Defend' | 'Flee' | 'Rest' | 'Treat' | 'Heartbeat' }
+    | { kind: 'Strike' | 'Defend' | 'Flee' | 'Rest' | 'Treat' | 'Heartbeat' | 'Leave' }
     | { kind: 'Party' | 'Follow'; leader: number | null }
     | { kind: 'Duel' | 'Assist'; target: number }
     | { kind: 'Roll'; count: number; faces: number; share: boolean }
@@ -134,6 +134,20 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
     useEffect(() => {
         if (frame?.channel) return subscribe(frame.channel, refresh, connect);
     }, [frame?.channel]);
+    useEffect(() => {
+        if (!frame?.view) return;
+        const epoch = frame.epoch;
+        function leave() {
+            void fetch(base + '/command', {
+                method: 'POST',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
+                body: JSON.stringify({ action: { kind: 'Leave' }, nonce: crypto.randomUUID(), epoch }),
+            }).catch(() => {});
+        }
+        window.addEventListener('pagehide', leave);
+        return () => window.removeEventListener('pagehide', leave);
+    }, [frame?.epoch, Boolean(frame?.view), base]);
     async function act(action: Action) {
         if (!frame || pending.current) return;
         pending.current = true;

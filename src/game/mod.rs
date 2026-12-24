@@ -1,4 +1,5 @@
 mod actions;
+mod audience;
 mod map;
 mod rules;
 pub use actions::{Action, Channel};
@@ -29,9 +30,12 @@ pub struct Actor {
     pub last_seen: u64,
     pub resting: Option<u64>,
     pub infection_tick: u64,
+    #[serde(default)]
+    revision: u64,
 }
 impl Actor {
     fn note(&mut self, text: impl Into<String>) {
+        self.revision = self.revision.wrapping_add(1);
         self.journal.push_front(text.into());
         self.journal.truncate(60);
     }
@@ -112,6 +116,7 @@ impl World {
             last_seen: now,
             resting: None,
             infection_tick: self.time,
+            revision: 0,
         };
         actor.note(&bp.intro);
         self.actors.insert(id, actor);
@@ -124,7 +129,11 @@ impl World {
         let mut cells = vec![false; SIZE];
         for (other, b) in &self.actors {
             if a.region != b.region
-                || (*other != id && (!bp.settings.shared_sight || a.party.is_none() || a.party != b.party))
+                || (*other != id
+                    && (!bp.settings.shared_sight
+                        || a.party.is_none()
+                        || a.party != b.party
+                        || !b.online(self.last_tick)))
             {
                 continue;
             }
@@ -165,15 +174,7 @@ impl World {
         let others: Vec<_> = self
             .actors
             .iter()
-            .filter(|(uid, b)| {
-                **uid != id
-                    && a.region == b.region
-                    && sight[b.at]
-                    && (b.online(now)
-                        || self.fight(**uid).is_some()
-                        || (map.tiles[b.at] != Tile::Camp
-                            && now < b.last_seen + 35000 + bp.settings.safe_seconds as u64 * 1000))
-            })
+            .filter(|(uid, b)| **uid != id && a.region == b.region && sight[b.at] && self.present(**uid, now, bp))
             .map(|(uid, b)| json!({"id":uid,"at":b.at,"name":b.name,"party":b.party,"hp":b.hp}))
             .collect();
         let combat = self.fight(id).map(|n| {
@@ -245,6 +246,9 @@ impl World {
         let elapsed = now.saturating_sub(self.last_tick);
         self.last_tick = now;
         if self.paused {
+            for f in &mut self.fights {
+                f.deadline = f.deadline.saturating_add(elapsed);
+            }
             return;
         }
         let active = self.actors.values().any(|a| a.online(now));
@@ -253,6 +257,15 @@ impl World {
         } else {
             elapsed * s.clock_rate as u64
         };
+        if !active && !matches!(s.persistence, Persistence::Continuous) {
+            for a in self.actors.values_mut().filter(|a| a.infected) {
+                a.infection_tick = self.time;
+            }
+            for f in &mut self.fights {
+                f.deadline = f.deadline.saturating_add(elapsed);
+            }
+            return;
+        }
         let mut rested = vec![];
         for (uid, a) in &mut self.actors {
             if a.hp == 0 {
@@ -291,6 +304,9 @@ impl World {
 }
 impl World {
     pub fn resume_at(&mut self, now: u64) {
+        for f in &mut self.fights {
+            f.deadline = now + f.deadline.saturating_sub(self.last_tick);
+        }
         self.last_tick = now
     }
     pub fn place(&mut self, region: usize, at: usize, tile: Tile) -> Outcome {
