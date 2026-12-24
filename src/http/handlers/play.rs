@@ -1,6 +1,9 @@
+mod movement;
+mod observation;
 use super::games::{Game, decode, now, valid};
+use crate::events::changed::WorldChanged;
 use crate::{game::Action, models::User};
-use laravel::{auth::Authenticated, broadcast, db, prelude::*};
+use laravel::{auth::Authenticated, db, prelude::*};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -18,11 +21,7 @@ fn frame(g: &Game, user: &User, now: u64) -> laravel::Result<Json<Value>> {
 }
 
 pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Json<Value>> {
-    let g = Game::read(id, &user).await?;
-    if !g.allows() {
-        return Err(laravel::abort(404));
-    }
-    frame(&g, &user, now())
+    observation::view(id, &user).await
 }
 
 #[laravel::input]
@@ -48,7 +47,11 @@ pub async fn command(
     let Command { nonce, epoch, action } = input;
     let uid = user.id;
     let intent: Intent = decode(action)?;
-    let heartbeat = matches!(intent, Intent::Play(Action::Heartbeat));
+    match intent {
+        Intent::Play(Action::Move { to }) => return movement::submit(id, &user, epoch, nonce, Some(to)).await,
+        Intent::Play(Action::Heartbeat) => return movement::submit(id, &user, epoch, nonce, None).await,
+        _ => {}
+    }
     let (response, changed) = db::transaction(async |_| {
         let mut g = Game::lock(id, &user).await?;
         if !g.allows() {
@@ -66,11 +69,10 @@ pub async fn command(
             return Err(laravel::abort_with(403, "Chat is temporarily muted in this world."));
         }
         let time = now();
-        if !heartbeat
-            && db::query!("INSERT INTO receipts(game,player,nonce) VALUES({id},{uid},{nonce}) ON CONFLICT DO NOTHING")
-                .update()
-                .await?
-                == 0
+        if db::query!("INSERT INTO receipts(game,player,nonce) VALUES({id},{uid},{nonce}) ON CONFLICT DO NOTHING")
+            .update()
+            .await?
+            == 0
         {
             return Ok((frame(&g, &user, time)?, Default::default()));
         }
@@ -115,17 +117,12 @@ pub(super) async fn notify(id: u64, only: Option<&std::collections::BTreeSet<u64
         tracing::warn!("Cannot read recipients for {id}");
         return;
     };
-    for r in recipients {
-        if only.is_some_and(|set| !set.contains(&r.player)) {
-            continue;
-        }
-        let channel = format!("world.{id}.{}.{}", r.player, r.generation);
-        if broadcast::private(channel)
-            .send("world.changed", json!({}))
-            .await
-            .is_err()
-        {
-            tracing::warn!("Could not enqueue update for game {id}");
-        }
+    let destinations: Vec<_> = recipients
+        .into_iter()
+        .filter(|r| only.is_none_or(|set| set.contains(&r.player)))
+        .map(|r| format!("world.{id}.{}.{}", r.player, r.generation))
+        .collect();
+    if !destinations.is_empty() && (WorldChanged { destinations }).dispatch().await.is_err() {
+        tracing::warn!("Could not enqueue update for game {id}");
     }
 }

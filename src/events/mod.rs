@@ -1,3 +1,4 @@
+pub mod changed;
 use laravel::event::Event;
 
 #[derive(Event)]

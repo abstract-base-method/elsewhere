@@ -150,7 +150,29 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         };
     }, [game]);
     useEffect(() => {
-        if (frame?.channel) return subscribe(frame.channel, refresh, connect);
+        if (!frame?.channel) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let reading = false;
+        let dirty = false;
+        let closed = false;
+        function changed() {
+            dirty = true;
+            if (reading || timer || closed) return;
+            timer = setTimeout(async () => {
+                timer = undefined;
+                dirty = false;
+                reading = true;
+                await refresh();
+                reading = false;
+                if (dirty) changed();
+            }, 75);
+        }
+        const disconnect = subscribe(frame.channel, changed, connect);
+        return () => {
+            closed = true;
+            clearTimeout(timer);
+            disconnect?.();
+        };
     }, [frame?.channel]);
     useEffect(() => {
         if (!frame?.view) return;
