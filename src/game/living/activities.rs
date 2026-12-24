@@ -1,4 +1,5 @@
 use super::*;
+use crate::game::timeline::{Agenda, Due};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Activity {
@@ -95,7 +96,7 @@ impl World {
         Ok(())
     }
 
-    fn complete_task(&mut self, id: Id, task: Task, bp: &Blueprint) {
+    pub(in crate::game) fn complete_task(&mut self, id: Id, task: Task, bp: &Blueprint) {
         let a = self.actors.get_mut(&id).unwrap();
         a.personal.consent = false;
         match task {
@@ -132,9 +133,8 @@ impl World {
         }
     }
 
-    pub(in crate::game) fn advance_tasks(&mut self, bp: &Blueprint, elapsed: u64, active: bool) {
+    pub(in crate::game) fn queue_tasks(&mut self, bp: &Blueprint, elapsed: u64, live: bool, agenda: &mut Agenda) {
         let l = &bp.settings.living;
-        let mut completed = vec![];
         for (&id, a) in &mut self.actors {
             if a.hp == 0 {
                 a.interrupt_work(l, true);
@@ -147,6 +147,12 @@ impl World {
             {
                 *end = end.saturating_add(elapsed);
             }
+            if live
+                && let Some(end) = a.resting
+                && end <= self.time
+            {
+                agenda.push(end, Due::Rest(id));
+            }
             if a.personal.work.is_empty() {
                 continue;
             }
@@ -154,28 +160,15 @@ impl World {
                 if offline && !w.task.plan(l).offline {
                     w.end = w.end.saturating_add(elapsed);
                 }
-                if !active
-                    && matches!(bp.settings.persistence, Persistence::Hybrid)
-                    && matches!(w.task, Task::Travel(_))
-                {
+                if !live && matches!(w.task, Task::Travel(_)) {
                     return true;
                 }
                 if w.end > self.time {
                     return true;
                 }
-                completed.push((id, w.task));
+                agenda.push(w.end, Due::Work(id, w.task));
                 false
             });
-        }
-        for (id, task) in completed {
-            if self.fight(id).is_none() {
-                self.complete_task(id, task, bp);
-            } else {
-                self.actors
-                    .get_mut(&id)
-                    .unwrap()
-                    .note("Combat interrupted your activity.");
-            }
         }
     }
 

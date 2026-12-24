@@ -115,7 +115,11 @@ pub async fn command(
             return Ok((frame(&g, &user, time)?, Default::default()));
         }
         let audience = g.world.audience(&g.blueprint);
-        g.world.tick(&g.blueprint, time);
+        if matches!(intent, Intent::Play(Action::Leave)) {
+            g.world.tick(&g.blueprint, time);
+        } else {
+            g.world.tick_for_command(&g.blueprint, time);
+        }
         let mut wake = std::collections::BTreeSet::new();
         match intent {
             Intent::Company { company } => wake = valid(g.world.command_roster(uid, company, &g.blueprint, time))?,

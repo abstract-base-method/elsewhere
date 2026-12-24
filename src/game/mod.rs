@@ -312,7 +312,13 @@ impl World {
         }
         self.fights.retain(|f| !f.queue.is_empty());
     }
+    pub fn tick_for_command(&mut self, bp: &Blueprint, now: u64) {
+        self.advance(bp, now, true)
+    }
     pub fn tick(&mut self, bp: &Blueprint, now: u64) {
+        self.advance(bp, now, false)
+    }
+    fn advance(&mut self, bp: &Blueprint, now: u64, resuming: bool) {
         let s = &bp.settings;
         let elapsed = now.saturating_sub(self.last_tick);
         self.last_tick = now;
@@ -330,40 +336,22 @@ impl World {
         };
         self.time = self.time.saturating_add(world_elapsed);
         self.advance_society(bp);
-        self.deliver_letters();
-        self.advance_tasks(bp, world_elapsed, active);
-        if !active && !matches!(s.persistence, Persistence::Continuous) {
+        let live = active || matches!(s.persistence, Persistence::Continuous);
+        self.run_schedule(bp, world_elapsed, live);
+        if !live {
             for a in self.actors.values_mut().filter(|a| a.infected) {
                 a.infection_tick = self.time;
             }
             for f in &mut self.fights {
                 f.deadline = f.deadline.saturating_add(elapsed);
             }
+            // Settle held deadlines at the old position before a returning
+            // player can move. The caller rolls back rejected commands.
+            if resuming {
+                self.run_schedule(bp, 0, true);
+                self.knockouts(bp);
+            }
             return;
-        }
-        self.run_schedule(bp);
-        let mut rested = vec![];
-        for (uid, a) in &mut self.actors {
-            if a.hp == 0 {
-                continue;
-            }
-            if a.resting.is_some_and(|end| end <= self.time) {
-                a.resting = None;
-                a.hp = 20;
-                a.note("Rest complete. Health restored.");
-                rested.push(*uid);
-            }
-            if a.infected && (active || matches!(s.persistence, Persistence::Continuous)) {
-                let hours = self.time.saturating_sub(a.infection_tick) / 3600000;
-                if hours > 0 {
-                    a.hp = a.hp.saturating_sub(hours.min(20) as u16);
-                    a.infection_tick += hours * 3600000;
-                    a.note("Infection has weakened you.");
-                }
-            }
-        }
-        for id in rested {
-            self.trigger(id, bp, Trigger::Rest)
         }
         self.expire_turns(s, now);
         self.knockouts(bp);

@@ -16,7 +16,7 @@ export REVERB_APP_KEY
 npm run build
 "$bin" migrate
 "$bin" reverb:start & reverb=$!
-"$bin" queue:work & worker=$!
+"$bin" queue:work --sleep=0 & worker=$!
 "$bin" & server=$!
 trap 'kill "$server" "$worker" "$reverb" 2>/dev/null || true' EXIT
 curl -fsS --retry 12 --retry-delay 1 --retry-connrefused "$APP_URL/up" >/dev/null

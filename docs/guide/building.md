@@ -87,6 +87,8 @@ In `Society`, open `Scheduled events` and choose an absolute first day and hour.
 
 Use a notice for a bell or shift change. Add a supply grant, healing or a cure when the event should also help living characters. Target one region or everyone. The engine accepts up to sixteen entries, days 1–3650, hours 0–23, messages up to 300 bytes and grants of 1–20. After a long gap each event fires at most once for the latest missed occurrence. Hybrid worlds wait for play to resume. Continuous worlds deliver on the next simulation update, including to offline characters.
 
+Events resolve in time order even if the next update comes hours later. A traveler arriving at 10:00 hears the destination's 10:00 notice and misses its 09:00 notice. A 10:00 cure prevents infection damage due at 10:00. Damage already taken at 09:00 remains.
+
 ## Make a quest depend on a resident
 
 Add a ruler under `Residents and reputation`. Select `Allow combat` if players can challenge the ruler. Under `Side quests and personal arcs`, set `Requires living resident` to this ruler. Decide whether losing them fails the quest or replaces unfinished steps with a final action such as resting to gather the survivors. Describe the loss in `Alternate outcome`.

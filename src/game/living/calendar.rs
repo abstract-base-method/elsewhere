@@ -1,4 +1,5 @@
 use super::*;
+use crate::game::timeline::{Agenda, Due};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub enum Repeat {
@@ -69,7 +70,7 @@ impl CalendarEvent {
 }
 
 impl World {
-    pub(in crate::game) fn run_calendar(&mut self, l: &Living) {
+    pub(in crate::game) fn queue_calendar(&mut self, l: &Living, agenda: &mut Agenda) {
         if l.calendar.is_empty() {
             return;
         }
@@ -80,24 +81,24 @@ impl World {
         if start > self.time {
             return;
         }
-        let mut events: Vec<_> = l
-            .calendar
-            .iter()
-            .filter_map(|event| Some((event.due(l, start, self.time)?, event)))
-            .collect();
-        events.sort_by_key(|(time, _)| *time);
-        for (_, event) in events {
-            if event.region.is_none() {
-                self.ecology.public_event = Some(event.message.clone());
-            }
-            for a in self
-                .actors
-                .values_mut()
-                .filter(|a| event.region.is_none_or(|region| region == a.region))
-            {
-                event.apply(a);
+        for (index, event) in l.calendar.iter().enumerate() {
+            if let Some(at) = event.due(l, start, self.time) {
+                agenda.push(at, Due::Calendar(index));
             }
         }
         self.ecology.calendar_from = Some(self.time.saturating_add(1));
+    }
+
+    pub(in crate::game) fn apply_calendar(&mut self, event: &CalendarEvent) {
+        if event.region.is_none() {
+            self.ecology.public_event = Some(event.message.clone());
+        }
+        for a in self
+            .actors
+            .values_mut()
+            .filter(|a| event.region.is_none_or(|region| region == a.region))
+        {
+            event.apply(a);
+        }
     }
 }

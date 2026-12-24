@@ -18,7 +18,9 @@ World time advances on commands and heartbeats. An unoccupied session world free
 
 A character sees nearby terrain through a line-of-sight check. Gates, walls and groves interrupt sight. Night and fog reduce range. A world may share sight within a party. A character can retain a remembered map after another party has changed it.
 
-[Encounters](../src/game/actions.rs) have local turn queues and deadlines. Other parties can keep moving. Rest, recovery, training, faction standing, NPC visits and chapter outcomes belong to the persistent world. [Rules](../src/game/timeline.rs) use closed Rust enums. A scheduled effect is limited to one outstanding timer per rule and character. At equal deadlines, cures run before conditional damage.
+[Encounters](../src/game/actions.rs) have local turn queues and deadlines. Other parties can keep moving. Rest, recovery, training, faction standing, NPC visits and chapter outcomes belong to the persistent world. [Rules](../src/game/timeline.rs) use closed Rust enums. A scheduled effect is limited to one outstanding timer per rule and character.
+
+Each tick processes due letters, work, travel, calendar events, delayed rules, rest and hourly infection damage in world-time order. Only the most recent missed occurrence of each recurring calendar entry is eligible. At equal deadlines, work and travel finish before local calendar delivery. Cures run before conditional damage. A rule triggered by a finished rest can add a new timer to the same tick. Hybrid worlds retain the original order of held deadlines when players return.
 
 ## Residents, news and camp work
 
@@ -42,4 +44,4 @@ Movement and heartbeat requests wait briefly for concurrent requests to the same
 
 A Laravel broadcast event carries an empty payload to many private channels. Echo coalesces bursts of read requests. Concurrent reads independently authorize each player, then share deserialization of the exact same PostgreSQL row version while a reader remains active. Each response computes its own visible state.
 
-The Redis worker uses a two-second blocking read so an idle worker wakes for a new broadcast immediately. This configuration assumes standalone Redis. It requires a different worker configuration for Redis Cluster. During contention, a superseded read retries authorization against the latest revision up to twice. An HTTP conflict prompts client reconciliation. Losing authorization clears the old view.
+The Redis worker uses a two-second blocking read with `queue:work --sleep=0` so an idle worker wakes for a new broadcast immediately. This configuration assumes standalone Redis. It requires a different worker configuration for Redis Cluster. During contention, a superseded read retries authorization against the latest revision up to twice. An HTTP conflict prompts client reconciliation. Losing authorization clears the old view.
