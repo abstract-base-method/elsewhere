@@ -1,38 +1,21 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Elsewhere
 
-## About Laravel
+A real-time tabletop exploration game for invited players. Scout a ruin alone, join a party at camp and make a decision that changes the same world for everyone. A character's journal records only what reaches that character.
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+![A traveler approaching the citadel in the Sunken Reach](public/threshold.webp)
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+## Run a game
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Follow [local setup](docs/setup.md) to start PostgreSQL, Redis, Laravel for Rust, the queue worker, Reverb and Vite. A trusted operator issues the first invitation with `cargo run --locked -- admin:invite you@example.org`. Redeem it on the landing page, then open the Atlas and choose **Create world**.
 
-## Learning Laravel
+Pick fantasy, sci-fi, cyberpunk, horror or post-apocalypse. Each setting has three editable regions. You can also start with a blank map. AI is optional. Public games are visible to signed-in members of this server.
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+## Read the guide
 
-## Contributing
+Open **Guide** after signing in. The server selects chapters for your account and world responsibilities. The [documentation index](docs/README.md) also links to the Markdown sources, deployment notes, security model and verification commands.
 
-We welcome bug reports and feature ideas as [issues](https://github.com/laravel/rust/issues). This repository doesn't accept pull requests from outside contributors. Instead, once the Laravel team approves an issue, an agent makes the change and opens the pull request. To learn what makes a good issue and what happens after you open one, check out the [contribution guide](CONTRIBUTING.md).
+## Stack
 
-## Code of Conduct
+Laravel for Rust serves Inertia pages and authorizes private Echo subscriptions. PostgreSQL stores game state. Redis backs sessions, throttling and the queue. The React and TypeScript client sends actions to the Rust engine and draws the visible part of each map.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
-
-## License
-
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+The original Cargo package and development database are named `nygmatica`. The application is Elsewhere. See the [architecture and current limits](docs/architecture.md) before planning a deployment.
