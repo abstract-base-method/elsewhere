@@ -17,6 +17,15 @@ jobs:
         name: Rust
         runs-on: ubuntu-latest
         services:
+            redis:
+                image: redis:8-alpine
+                ports:
+                    - 16379:6379
+                options: >-
+                    --health-cmd "redis-cli ping"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
             postgres:
                 image: postgres:18-alpine
                 env:
@@ -55,6 +64,20 @@ jobs:
             - name: Test
               run: cargo test --locked --no-fail-fast
 
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - name: Exercise private Reverb subscriptions and reconnects
+              timeout-minutes: 5
+              run: |
+                  python3 -m venv "$RUNNER_TEMP/load"
+                  source "$RUNNER_TEMP/load/bin/activate"
+                  python -m pip install -r dev/load/requirements.txt
+                  npm ci
+                  bash dev/load/smoke.sh
+
     frontend:
         name: Frontend
         runs-on: ubuntu-latest
@@ -74,6 +97,9 @@ jobs:
 
             - name: Audit dependencies
               run: npm audit --audit-level=high
+
+            - name: Check the guide and documentation links
+              run: python3 dev/check-docs.py
 
             - name: Test
               run: npm test

@@ -17,7 +17,7 @@ npm run check
 npm run build
 ```
 
-[CI](../.github/workflows/ci.yml) runs Rust checks against PostgreSQL 18 and the frontend checks on Node 24. Dependabot checks the three dependency ecosystems weekly. Run `cargo audit` with the RustSec cargo-audit tool installed to inspect the Rust lockfile locally. Keep the advisory database current.
+[CI](../.github/workflows/ci.yml) runs Rust checks against PostgreSQL 18 and the frontend checks on Node 24. CI also checks guide registration and links, and starts an isolated Redis, Laravel and Reverb instance for eight concurrent authenticated clients. It verifies reconnects, audience isolation, receipts and world notices. Dependabot checks the three dependency ecosystems weekly. Run `cargo audit` with the RustSec cargo-audit tool installed to inspect the Rust lockfile locally. Keep the advisory database current.
 
 ## Check world files
 
