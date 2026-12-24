@@ -1,124 +1,39 @@
-import type { Available, Departure } from './adventure';
-import { parseCommand } from './commands';
-import { CharacterEntry, Advancement, Roster } from './Roster';
-import type { CharacterAction, Build, RosterFrame } from './characters';
-import { Society, type Life, type Order } from './Society';
-import { DiceTray, type Cast } from './Dice';
-import { Travel } from './Travel';
-import { ReportForm } from './Reports';
-import { skills, type Skill } from './Chapters';
-import { Prompt } from './Story';
-import { useArt } from './Art';
+import { Link, router } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import {
-    ArrowDown,
-    ArrowUp,
-    ArrowLeft,
-    ArrowRight,
     Compass,
     Settings,
     Heart,
     Package,
-    Send,
-    Users,
+    CircleHelp,
+    X,
+    CloudRain,
+    CloudFog,
+    Sun,
+    Moon,
+    Footprints,
+    Square,
+    Swords,
+    ScanSearch,
+    MessageCircle,
+    Sparkles,
+    Tent,
+    HeartPulse,
 } from 'lucide-react';
 import { csrf, request, RequestError, type Viewer } from '../connection';
-import { Posture, TargetActions, type PlayerControls, type Stance, type Tactic } from './Tactics';
-import { Grid } from './Grid';
-import { path, neighbors, width, blocks, type Tile } from './world';
-
-type Character = {
-    primary?: boolean;
-    cover: boolean;
-    id: number;
-    name: string;
-    hp: number;
-    at: number;
-    party: number | null;
-};
-type Actor = Omit<Character, 'id'> & {
-    build: Build;
-    journey: {
-        inventory: string[];
-        skills: number[];
-        standing: Record<string, number>;
-        contacts: Record<string, number>;
-    };
-    class: string;
-    region: number;
-    supplies: number;
-    infected: boolean;
-    xp: number;
-    resting: number | null;
-    stance: Stance;
-    follow: number | null;
-    journal: string[];
-};
-type View = {
-    life: Life;
-    chapter: null | {
-        title: string;
-        faction: string;
-        resolved: boolean;
-        choices: { label: string; method: Skill; cost: number }[];
-    };
-    actor: Actor;
-    level: number;
-    others: Character[];
-    cells: (Tile | null)[];
-    heights: number[];
-    tactics: PlayerControls;
-    sight: boolean[];
-    routes: string[];
-    visited: number[];
-    departures: Departure[] | null;
-    combat: null | {
-        at: number;
-        hp: number;
-        turn: boolean;
-        remaining: number;
-        enemy: string;
-        attack: string | null;
-        abilities: Available[];
-    };
-    time: number;
-    weather: string;
-    quest: string;
-    completed: boolean;
-    paused: boolean;
-    theme: number;
-    pvp: boolean;
-    global: boolean;
-    clock: number;
-};
-type Frame = RosterFrame & {
-    title: string;
-    channel: string;
-    epoch: number;
-    manager: boolean;
-    classes: string[];
-    customize: boolean;
-    view: View | null;
-};
-type Action =
-    | { kind: 'Tactic'; order: Tactic }
-    | { kind: 'Ability'; index: number }
-    | CharacterAction
-    | { kind: 'Challenge'; resident: number }
-    | { kind: 'Living'; order: Order }
-    | Cast
-    | { kind: 'Resolve'; choice: number }
-    | { kind: 'Train'; skill: Skill }
-    | { kind: 'Move'; to: number }
-    | { kind: 'Travel'; region: number }
-    | { kind: 'Inspect' | 'Interact'; at: number }
-    | { kind: 'Strike' | 'Defend' | 'Flee' | 'Rest' | 'Treat' | 'Heartbeat' | 'Leave' }
-    | { kind: 'Party' | 'Follow'; leader: number | null }
-    | { kind: 'Duel' | 'Assist'; target: number }
-    | { kind: 'Roll'; count: number; faces: number; share: boolean }
-    | { kind: 'Speak'; channel: string | { Direct: number } | { Letter: number }; text: string };
+import { CharacterEntry } from './Roster';
+import { useArt } from './Art';
+import { parseCommand } from './commands';
+import { MapStage } from './MapStage';
+import { PortraitPicker, usePortrait, Portrait } from './Portrait';
+import { PlayTools, tools, type Tool } from './PlayTools';
+import { Journal } from './Journal';
+import type { View, Frame, Action } from './session';
+import { canInteract, actions, route } from './navigation';
+import { path, neighbors, width, blocks } from './world';
+import '../../css/expedition.css';
 
 function subscribe(channel: string, refresh: () => void, onStatus: (s: string) => void) {
     const env = import.meta.env;
@@ -149,6 +64,7 @@ function subscribe(channel: string, refresh: () => void, onStatus: (s: string) =
     echo.connector.pusher.connection.bind('disconnected', () => onStatus('Offline'));
     return () => echo.disconnect();
 }
+const supplies = (count: number) => count + (count === 1 ? ' supply' : ' supplies');
 const moves = { ArrowLeft: -1, ArrowUp: -width, ArrowDown: width, ArrowRight: 1, a: -1, w: -width, d: 1, s: width };
 function TurnClock({
     fight,
@@ -186,13 +102,39 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         [status, connect] = useState('Connecting'),
         [selection, select] = useState(-1),
         [hover, preview] = useState(-1),
-        [tab, open] = useState('Journal'),
+        [tab, open] = useState<Tool | null>(null),
+        [moving, setMoving] = useState(false),
         [dest, address] = useState('Local');
     const seq = useRef(0),
         walking = useRef(0),
         pending = useRef<{ passive: boolean; response: Promise<Frame> } | null>(null);
     const view = frame?.view;
     const actor = view?.actor;
+    const portrait = usePortrait(game, user.viewer, frame?.theme);
+    function stop() {
+        walking.current++;
+        setMoving(false);
+    }
+    const resetTarget = useEffectEvent(() => {
+        stop();
+        select(-1);
+        preview(-1);
+        open(null);
+        address('Local');
+    });
+    useEffect(() => {
+        resetTarget();
+    }, [frame?.epoch, frame?.focus, actor?.region]);
+    const closeOnCombat = useEffectEvent(() => {
+        if (view?.combat) {
+            stop();
+            open(null);
+        }
+    });
+    useEffect(() => {
+        closeOnCombat();
+    }, [Boolean(view?.combat)]);
+
     async function refresh() {
         const n = ++seq.current;
         try {
@@ -256,7 +198,14 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
             }).catch(() => {});
         }
         window.addEventListener('pagehide', leave);
-        return () => window.removeEventListener('pagehide', leave);
+        const unsubscribe = router.on('navigate', ({ detail }) => {
+            const params = new URL(detail.page.url, location.origin);
+            if (params.pathname !== '/atlas' || Number(params.searchParams.get('game')) !== game) leave();
+        });
+        return () => {
+            unsubscribe();
+            window.removeEventListener('pagehide', leave);
+        };
     }, [frame?.epoch, Boolean(frame?.view), base, frame?.focus]);
     async function act(action: Action) {
         if (!frame) return;
@@ -275,7 +224,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                 return;
             }
         }
-        if ('company' in action) walking.current++;
+        if ('company' in action) stop();
         if (!passive) fail('');
         try {
             const response = request<Frame>(base + '/command', {
@@ -304,38 +253,63 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         return () => clearInterval(id);
     }, [Boolean(actor), frame?.epoch, frame?.focus]);
     async function walk(to: number, manual = false) {
-        if (!view || !actor || view.combat) return;
+        if (!view || !actor || view.combat || view.paused || !actor.hp) return;
+        if (manual) {
+            select(-1);
+            preview(-1);
+        }
+        setMoving(false);
         const travel = ++walking.current;
         const steps = path(view.cells, actor.at, to);
-        if (manual && steps.length !== 1) return;
+        if (manual && steps.length !== 1) {
+            fail('The way is blocked. Select the tile to examine it.');
+            return;
+        }
         if (!steps.length && actor.at !== to) {
             fail('No known path. Explore the boundary first.');
             return;
         }
         const danger = view.cells.flatMap((t, i) => (t === 'Guard' && view.sight[i] ? [i] : []));
-        for (const next of steps) {
-            if (walking.current !== travel) return;
-            const update = await act({ kind: 'Move', to: next });
-            if (
-                !update ||
-                update.combat ||
-                update.cells.some((t, i) => t === 'Guard' && update.sight[i] && !danger.includes(i))
-            )
-                return;
-            await wait(
-                (update.cells[next] === 'Grove' ? 385 : 208) +
-                    (update.actor.stance.hidden ? 150 : 0) +
-                    100 * update.heights[next],
-            );
+        if (steps.length > 1) setMoving(true);
+        try {
+            for (const next of steps) {
+                if (walking.current !== travel) return;
+                const update = await act({ kind: 'Move', to: next });
+                if (
+                    !update ||
+                    update.combat ||
+                    update.cells.some((t, i) => t === 'Guard' && update.sight[i] && !danger.includes(i))
+                )
+                    return;
+                await wait(
+                    (update.cells[next] === 'Grove' ? 385 : 208) +
+                        (update.actor.stance.hidden ? 150 : 0) +
+                        100 * update.heights[next],
+                );
+            }
+        } finally {
+            if (walking.current === travel) setMoving(false);
         }
     }
     useEffect(() => {
         const press = (e: KeyboardEvent) => {
-            if (e.target instanceof HTMLElement && e.target.closest('input,select,textarea,dialog')) return;
+            if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]'))
+                return;
             if (e.key === 'Escape') {
-                walking.current++;
-                select(-1);
+                if (tab) open(null);
+                else {
+                    stop();
+                    select(-1);
+                    fail('');
+                }
+                return;
             }
+            if (
+                tab ||
+                (e.target instanceof HTMLElement &&
+                    e.target.closest('input,select,textarea,[contenteditable=true],.account'))
+            )
+                return;
             if (actor && Object.hasOwn(moves, e.key)) {
                 e.preventDefault();
                 if (!e.repeat) void walk(actor.at + moves[e.key as keyof typeof moves], true);
@@ -344,14 +318,14 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         window.addEventListener('keydown', press);
         return () => window.removeEventListener('keydown', press);
     });
-    const tabs = ['Journal', 'World', 'Party', 'Travel', 'Dice', 'Sheet', 'Roster', 'AI'];
+
     function issue(input: string) {
         const command = view && frame && parseCommand(input, view, frame.focus);
         if (!command) {
             fail('No matching action or visible target. Check the command list.');
             return false;
         }
-        walking.current++;
+        stop();
         return act(command);
     }
     async function speak(e: FormEvent<HTMLFormElement>) {
@@ -379,403 +353,492 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
               });
         if (acknowledged && input.value === draft) input.value = '';
     }
-    if (!frame) return <p>{error || 'Opening map…'}</p>;
-    if (!actor || !view)
+    if (!frame)
         return (
-            <div className="columns">
-                <div className="stack">
-                    <span className="eyebrow">New expedition</span>
-                    <h1>{frame.title}</h1>
-                    <div className="panel stack">
-                        <CharacterEntry frame={frame} account={user.name} act={act} />
-                        {error && <p role="alert">{error}</p>}
-                        {frame.manager && <a href={'/atlas?controls=' + game}>Manage world</a>}
-                    </div>
-                </div>
-                <div className={'intro art art' + frame.theme} />
+            <div className="opening" role="status">
+                <Compass />
+                {error || 'Opening map…'}
             </div>
         );
-    const nearby = [actor.at, ...neighbors(actor.at)].filter(
-        (i) => view.sight[i] && ['Guard', 'Gate', 'Ruin', 'Guide', 'Cache', 'Beacon'].includes(view.cells[i] ?? ''),
+    const manage = frame.manager && (
+        <Link className="manageWorld" href={'/atlas?controls=' + game} aria-label="Manage world">
+            <Settings />
+            <span>Manage</span>
+        </Link>
     );
-    const fight = view.combat;
-    const channels = [
-        ...(view.life.allow_local ? ['Local', 'Whisper', 'Shout'] : []),
-        ...(view.life.allow_party ? ['Party'] : []),
-        ...(view.global ? ['Global'] : []),
-    ];
-    const visibleIds = new Set(view.others.map((o) => o.id));
-    const contacts = [...view.others, ...view.life.addresses.filter((person) => !visibleIds.has(person.id))];
-    return (
-        <div className="stack">
-            <div className="row wrap">
-                <div>
-                    <div className="eyebrow">
-                        {frame.title} · {status}
+    if (!actor || !view)
+        return (
+            <div className="arrival">
+                <div className={'art arrivalArt art' + frame.theme} />
+                <section>
+                    <div className="row">
+                        <span className="eyebrow">
+                            <Compass />
+                            New expedition
+                        </span>
+                        {manage}
                     </div>
-                    <h2>{view.routes[actor.region]}</h2>
-                </div>
-                <div className="bar">
-                    <span>
-                        {view.weather} · {view.life.season} {view.life.day} · Year {view.life.year} ·{' '}
-                        {new Date(view.time % 86400000).toISOString().slice(11, 16)}
-                    </span>
-                    {frame.manager && (
-                        <a href={'/atlas?controls=' + game}>
-                            <Settings />
-                            Manage
-                        </a>
-                    )}
-                </div>
+                    <h1>{frame.title}</h1>
+                    <p>
+                        Choose your traveler. You’ll start at camp with a map to uncover and a journal to record the
+                        journey.
+                    </p>
+                    {frame.customize && <PortraitPicker {...portrait} />}
+                    <CharacterEntry frame={frame} account={user.name} act={act} />
+                    {error && <p role="alert">{error}</p>}
+                </section>
             </div>
-            <div className="columns play">
-                <section className="stack">
-                    <div className="bar">
-                        <strong>{actor.name}</strong>
-                        <span>
-                            {actor.class} · Lv {view.level} · {actor.xp} XP
-                        </span>
-                        <span>
-                            <Heart />
-                            {actor.hp}/20
-                        </span>
-                        <span>
-                            <Package />
-                            {actor.supplies}
-                        </span>
-                        {actor.infected && <b>Infected</b>}
-                        {actor.resting && <b>Resting</b>}
-                        {view.paused && <b>Paused</b>}
+        );
+    const fight = view.combat;
+    const sight = view.sight;
+    const cells = view.cells;
+    const at = actor.at;
+    const focused = selection >= 0 && cells[selection] ? selection : -1;
+    const target = hover >= 0 ? hover : focused;
+    const examining =
+        focused !== at && (canInteract(cells[focused]) || view.life.residents.some((r) => r.at === focused));
+    const nearby = [at, ...neighbors(at)].filter(
+        (i) =>
+            (!examining || focused === i) &&
+            sight[i] &&
+            canInteract(cells[i]) &&
+            !(cells[i] === 'Beacon' && view.chapter),
+    );
+    const local = view.life.residents.filter((r) => r.close && (!examining || focused === r.at));
+    const resident = (i: number) => view.life.residents.find((r) => r.at === i);
+    function steps(i: number) {
+        return route(cells, at, i, canInteract(cells[i]) || Boolean(resident(i)));
+    }
+    const marked = fight ? [] : steps(target);
+    const selected = canInteract(cells[focused]) ? cells[focused] : (resident(focused)?.name ?? cells[focused]);
+    const approach =
+        selected &&
+        (canInteract(cells[focused]) || resident(focused)) &&
+        focused !== at &&
+        !neighbors(at).includes(focused);
+    const destination = approach ? steps(focused).at(-1) : undefined;
+    const Weather = view.life.night
+        ? Moon
+        : view.weather === 'Rain'
+          ? CloudRain
+          : view.weather === 'Fog'
+            ? CloudFog
+            : Sun;
+    const known = target >= 0 && cells[target];
+    const conditions = [
+        actor.infected && 'Infected',
+        actor.resting && 'Resting',
+        actor.follow && 'Following',
+        !actor.hp && 'Down',
+        view.paused && 'Paused',
+    ].filter(Boolean);
+    const busy = view.paused || actor.hp === 0;
+    const choices = view.chapter?.choices ?? [];
+    const resolved = view.completed || view.chapter?.resolved;
+    const atCamp = cells[at] === 'Camp';
+    const onExit = cells[at] === 'Exit';
+    const doors = atCamp || onExit;
+    function choose(i: number) {
+        stop();
+        select(i);
+        fail('');
+        if (!cells[i]) {
+            fail('Unexplored. Walk to the edge of the light to reveal more.');
+            return;
+        }
+        if (!fight && !busy && !blocks(cells[i]) && !canInteract(cells[i]) && !resident(i)) void walk(i);
+    }
+    function interact(action: Action) {
+        stop();
+        void act(action).then((next) => {
+            if (next && 'kind' in action && (action.kind === 'Interact' || action.kind === 'Resolve')) {
+                select(-1);
+                preview(-1);
+            }
+        });
+    }
+    const hasClue = actor.journey.clues.includes(actor.region);
+    const primary = nearby.includes(focused)
+        ? focused
+        : nearby.find((i) => cells[i] !== 'Guard' && cells[i] !== 'Gate' && (!hasClue || cells[i] !== 'Guide'));
+    const moment = choices.length
+        ? 'Choose an outcome'
+        : moving
+          ? 'On the move'
+          : focused >= 0
+            ? selected
+            : atCamp
+              ? 'At camp'
+              : onExit
+                ? 'At the exit'
+                : local.length || nearby.length
+                  ? 'Within reach'
+                  : 'Exploring';
+    return (
+        <div className="expedition">
+            <div className="theater">
+                <header className="location">
+                    <div>
+                        <div className="eyebrow">
+                            <span data-online={status === 'Live'}>{status}</span>
+                            <span>{frame.title}</span>
+                        </div>
+                        <h2>{view.routes[actor.region]}</h2>
                     </div>
-                    <Grid
+                    <div className="conditions">
+                        <Weather />
+                        <div>
+                            <b>
+                                {view.weather} · {new Date(view.time % 86400000).toISOString().slice(11, 16)}
+                            </b>
+                            <span>
+                                {view.life.season} {view.life.day} · Year {view.life.year}
+                            </span>
+                        </div>
+                    </div>
+                    {manage}
+                    <button className="icon" aria-label="How to play" title="How to play" onClick={() => open('Help')}>
+                        <CircleHelp />
+                    </button>
+                </header>
+                <div className="scene">
+                    <MapStage
+                        key={[actor.region, frame.epoch, frame.focus].join('-')}
                         residents={view.life.residents}
                         art={pack.active}
                         theme={view.theme}
-                        cells={view.cells}
-                        sight={view.sight}
+                        cells={cells}
+                        sight={sight}
                         heights={view.heights}
                         weather={view.weather}
                         night={view.life.night}
-                        at={actor.at}
+                        at={at}
                         others={view.others.map((o) => o.at)}
-                        marked={path(view.cells, actor.at, hover)}
+                        marked={marked}
+                        portrait={portrait.id}
                         hover={preview}
-                        select={(i) => {
-                            select(i);
-                            walking.current++;
-                            if (!blocks(view.cells[i])) void walk(i);
-                        }}
+                        select={choose}
+                        step={fight || busy ? undefined : (to) => void walk(to, true)}
+                        selection={focused}
                     />
-                    <div className="bar pad">
-                        {[ArrowLeft, ArrowUp, ArrowDown, ArrowRight].map((Icon, i) => (
-                            <button
-                                aria-label={Object.keys(moves)[i]}
-                                key={i}
-                                onClick={() => void walk(actor.at + [-1, -width, width, 1][i], true)}
-                            >
-                                <Icon />
-                            </button>
-                        ))}
-                        <button
-                            onClick={() => {
-                                walking.current++;
-                            }}
-                        >
-                            Stop
+                    <div className="mapHint">
+                        <Compass />
+                        {known ? (
+                            <>
+                                {resident(target)?.name && known !== 'Floor'
+                                    ? resident(target)?.name + ' · ' + known
+                                    : (resident(target)?.name ?? known)}{' '}
+                                · {(target % width) + 1}, {Math.floor(target / width) + 1}
+                                {!sight[target]
+                                    ? ' · Memory'
+                                    : marked.length
+                                      ? ' · ' + marked.length + (marked.length === 1 ? ' step' : ' steps')
+                                      : ''}
+                            </>
+                        ) : (
+                            <>Tap to walk · Drag to pan</>
+                        )}
+                    </div>
+                    {tab && (
+                        <PlayTools
+                            key={tab + frame.focus}
+                            game={game}
+                            view={view}
+                            user={user}
+                            frame={frame}
+                            tab={tab}
+                            selection={focused}
+                            act={act}
+                            portrait={portrait}
+                            issue={issue}
+                            close={() => open(null)}
+                        />
+                    )}
+                </div>
+                {error && (
+                    <div className="actionError" role="alert">
+                        {error}
+                        <button aria-label="Dismiss error" onClick={() => fail('')}>
+                            <X />
                         </button>
                     </div>
-                    {error && <p role="alert">{error}</p>}
+                )}
+                <section
+                    className={'actionsNow' + (fight ? ' fighting' : '')}
+                    aria-label={fight ? 'Combat' : 'Actions'}
+                >
                     {fight ? (
-                        <div className="panel stack">
-                            <h3>
-                                {fight.enemy} · {fight.hp} HP · {fight.turn ? 'Your turn' : 'Waiting'} ·{' '}
-                                <TurnClock
-                                    fight={fight}
-                                    paused={view.paused}
-                                    reconcile={() => void act({ kind: 'Heartbeat' })}
-                                />
-                            </h3>
-                            <div className="bar">
-                                {fight.attack && <span>Counterattack · {fight.attack}</span>}
+                        <>
+                            <div className="actionInfo">
+                                <Swords />
+                                <div>
+                                    <strong>
+                                        {fight.turn ? 'Your turn' : 'Waiting'} ·{' '}
+                                        <TurnClock
+                                            fight={fight}
+                                            paused={view.paused}
+                                            reconcile={() => void act({ kind: 'Heartbeat' })}
+                                        />
+                                    </strong>
+                                    <small>
+                                        {fight.enemy} · {fight.hp} HP {fight.attack && ' · ' + fight.attack}
+                                    </small>
+                                </div>
+                            </div>
+                            <div className="options">
                                 {(['Strike', 'Defend', 'Flee'] as const).map((kind) => (
-                                    <button key={kind} disabled={!fight.turn} onClick={() => void act({ kind })}>
+                                    <button
+                                        key={kind}
+                                        className={kind === 'Strike' ? 'primary' : 'outline'}
+                                        disabled={busy || !fight.turn}
+                                        onClick={() => interact({ kind })}
+                                    >
                                         {kind}
                                     </button>
                                 ))}
-                            </div>
-                            {fight.abilities.map((move) => (
-                                <button
-                                    key={move.index}
-                                    disabled={!fight.turn || actor.supplies < move.cost}
-                                    className="outline"
-                                    onClick={() => void act({ kind: 'Ability', index: move.index })}
-                                >
-                                    {move.name} · {move.skill} · {move.effect} {move.power} · {move.cost} supplies
-                                </button>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="bar">
-                            {view.life.residents.some((r) => r.close) && (
-                                <button className="selected" onClick={() => open('World')}>
-                                    Meet resident
-                                </button>
-                            )}
-                            {nearby
-                                .filter((at) => !view.chapter || view.cells[at] !== 'Beacon')
-                                .map((at) => (
+                                {fight.abilities.map((move) => (
                                     <button
-                                        key={at}
-                                        className="selected"
-                                        onClick={() => void act({ kind: 'Interact', at })}
+                                        key={move.index}
+                                        className="outline"
+                                        disabled={busy || !fight.turn || actor.supplies < move.cost}
+                                        onClick={() => interact({ kind: 'Ability', index: move.index })}
                                     >
-                                        Interact · {view.cells[at]}
+                                        {move.name} · {move.skill} · {move.effect} {move.power} · {supplies(move.cost)}
                                     </button>
                                 ))}
-                            {view.sight[selection] && (
-                                <button onClick={() => void act({ kind: 'Inspect', at: selection })}>
-                                    Inspect {view.cells[selection]}
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <div className="actionInfo">
+                                <Footprints />
+                                <div>
+                                    <strong>{busy ? (view.paused ? 'Paused' : 'Down') : moment}</strong>
+                                    <small>
+                                        {busy
+                                            ? view.paused
+                                                ? 'Waiting for the host'
+                                                : 'Waiting for help'
+                                            : moving
+                                              ? 'Escape to stop'
+                                              : approach
+                                                ? destination !== undefined
+                                                    ? 'Move within reach'
+                                                    : 'No known path'
+                                                : focused >= 0 && !sight[focused]
+                                                  ? 'Last seen here'
+                                                  : choices.length
+                                                    ? 'At the beacon'
+                                                    : 'Available actions'}
+                                    </small>
+                                </div>
+                            </div>
+                            <div className="options">
+                                {moving ? (
+                                    <button className="primary" onClick={stop}>
+                                        <Square />
+                                        Stop
+                                    </button>
+                                ) : (
+                                    !busy && (
+                                        <>
+                                            {destination !== undefined && (
+                                                <button className="primary" onClick={() => void walk(destination)}>
+                                                    <Footprints />
+                                                    Approach {selected}
+                                                </button>
+                                            )}
+                                            {choices.map((c, i) => (
+                                                <button
+                                                    key={i}
+                                                    className="primary"
+                                                    onClick={() => interact({ kind: 'Resolve', choice: i })}
+                                                >
+                                                    {c.label} · {c.method} · {supplies(c.cost)}
+                                                </button>
+                                            ))}
+                                            {nearby.map((i) => {
+                                                const tile = cells[i];
+                                                return (
+                                                    canInteract(tile) && (
+                                                        <button
+                                                            key={i}
+                                                            className={
+                                                                destination === undefined && i === primary
+                                                                    ? 'primary'
+                                                                    : 'outline'
+                                                            }
+                                                            onClick={() => interact({ kind: 'Interact', at: i })}
+                                                        >
+                                                            {tile === 'Guide' ? (
+                                                                <MessageCircle />
+                                                            ) : tile === 'Guard' ? (
+                                                                <Swords />
+                                                            ) : (
+                                                                <Sparkles />
+                                                            )}
+                                                            {actions[tile]}
+                                                        </button>
+                                                    )
+                                                );
+                                            })}
+                                            {local.slice(0, 2).map((r) => (
+                                                <button
+                                                    key={r.id}
+                                                    className={r.at === focused ? 'primary' : 'outline'}
+                                                    onClick={() =>
+                                                        interact({
+                                                            kind: 'Living',
+                                                            order: { kind: 'Talk', resident: r.id },
+                                                        })
+                                                    }
+                                                >
+                                                    <MessageCircle />
+                                                    Talk to {r.name}
+                                                </button>
+                                            ))}
+                                            {local.length > 2 && (
+                                                <button className="outline" onClick={() => open('World')}>
+                                                    Other residents
+                                                </button>
+                                            )}
+                                            {onExit && !examining && view.life.travel.enabled && (
+                                                <button className="primary" onClick={() => open('Travel')}>
+                                                    Choose destination
+                                                </button>
+                                            )}
+                                            {atCamp && !examining && (
+                                                <button className="outline" onClick={() => interact({ kind: 'Rest' })}>
+                                                    <Tent />
+                                                    Rest{' '}
+                                                    {view.life.rest_cost > 0 && ' · ' + supplies(view.life.rest_cost)}
+                                                </button>
+                                            )}
+                                            {sight[focused] && (
+                                                <button
+                                                    className="outline"
+                                                    onClick={() => interact({ kind: 'Inspect', at: focused })}
+                                                >
+                                                    <ScanSearch />
+                                                    Inspect {cells[focused]}
+                                                </button>
+                                            )}
+                                            {focused < 0 &&
+                                                !atCamp &&
+                                                !local.length &&
+                                                !nearby.length &&
+                                                !choices.length && (
+                                                    <button className="outline" onClick={() => choose(at)}>
+                                                        <ScanSearch />
+                                                        Look here
+                                                    </button>
+                                                )}
+                                        </>
+                                    )
+                                )}
+                            </div>
+                            {focused >= 0 && !moving && (
+                                <button className="icon" aria-label="Clear selection" onClick={() => select(-1)}>
+                                    <X />
                                 </button>
                             )}
-                            <button onClick={() => void act({ kind: 'Treat' })}>Use supply</button>
-                            {view.cells[actor.at] === 'Camp' && (
-                                <button onClick={() => void act({ kind: 'Rest' })}>
-                                    Rest {view.life.rest_cost > 0 && ' · ' + view.life.rest_cost + ' supplies'}
-                                </button>
-                            )}
-                        </div>
+                        </>
                     )}
                 </section>
-                <aside className="panel stack">
+                <nav className="tools" aria-label="Game tools">
+                    {(Object.keys(tools) as Tool[])
+                        .filter((t) => t !== 'Help' && t !== 'Report' && (t !== 'AI' || user.permissions.ai))
+                        .map((t) => {
+                            const Icon = tools[t];
+                            return (
+                                <button key={t} aria-pressed={tab === t} onClick={() => open(tab === t ? null : t)}>
+                                    <Icon />
+                                    {t}
+                                </button>
+                            );
+                        })}
+                </nav>
+            </div>
+            <aside className="hud">
+                <section className="vitals">
+                    <button className="heroSheet" aria-label="Open character sheet" onClick={() => open('Sheet')}>
+                        <Portrait id={portrait.id} />
+                        <b title={'Level ' + view.level}>{view.level}</b>
+                    </button>
+                    <div>
+                        <h2>{actor.name}</h2>
+                        <p>
+                            {actor.class} · {actor.xp} XP
+                        </p>
+                        <div className="health">
+                            <Heart />
+                            <span>
+                                <i style={{ width: Math.min(100, actor.hp * 5) + '%' }} />
+                            </span>
+                            <strong>{actor.hp}/20</strong>
+                        </div>
+                    </div>
+                    <div className="carried">
+                        <Package />
+                        {supplies(actor.supplies)}
+                        <button
+                            type="button"
+                            onClick={() => interact({ kind: 'Treat' })}
+                            disabled={busy || !actor.supplies || Boolean(fight)}
+                        >
+                            <HeartPulse />
+                            Use supply
+                        </button>
+                    </div>
+                    {conditions.length > 0 && <b className="effects">{conditions.join(' · ')}</b>}
+                </section>
+                <button
+                    className="recent"
+                    onClick={() => document.getElementById('journal')?.scrollIntoView({ block: 'center' })}
+                >
+                    <MessageCircle />
+                    <span key={actor.journal[0]}>{actor.journal[0] || 'Open journal'}</span>
+                </button>
+                <section className="mission">
                     <div className="eyebrow">
                         <Compass />
-                        {view.completed ? 'Completed' : 'Objective'}
+                        {resolved ? 'Completed' : 'Objective'}
                     </div>
                     <h3>{view.chapter?.title || view.quest || 'Explore freely'}</h3>
-                    {view.chapter?.choices.map((c, i) => (
-                        <button key={i} className="outline" onClick={() => void act({ kind: 'Resolve', choice: i })}>
-                            {c.label} · {c.method} · {c.cost} supplies
-                        </button>
-                    ))}
-                    {tab === 'Roster' && (
-                        <Roster
-                            frame={frame}
-                            act={act}
-                            account={user.name}
-                            actor={actor}
-                            regions={view.routes}
-                            others={view.others}
-                        />
-                    )}
-                    {tab === 'Sheet' && (
-                        <div className="stack">
-                            <Advancement frame={frame} act={act} build={actor.build} />
-                            <h3>Skills</h3>
-                            <p>
-                                Train at camp · {view.life.training.cost} supplies · {view.life.training.minutes}m
-                            </p>
-                            {skills.map((skill, i) => (
-                                <div className="row" key={skill}>
-                                    {skill} +{actor.journey.skills[i]}
-                                    <button
-                                        className="outline"
-                                        disabled={!view.life.training.enabled}
-                                        onClick={() => void act({ kind: 'Train', skill })}
-                                    >
-                                        Train
-                                    </button>
-                                </div>
-                            ))}
-                            <h3>Relics</h3>
-                            <p>{actor.journey.inventory.join(', ') || 'No relics found.'}</p>
-                            <h3>Standing</h3>
-                            {Object.entries(actor.journey.standing).map(([name, n]) => (
-                                <p key={name}>
-                                    {name} · {n}
-                                </p>
-                            ))}
-                            <h3>Contacts</h3>
-                            {Object.entries(actor.journey.contacts).map(([name, n]) => (
-                                <p key={name}>
-                                    {name} · {n} visits
-                                </p>
-                            ))}
-                        </div>
-                    )}
-                    <div className="bar">
-                        {tabs.map((t) => (
-                            <button key={t} onClick={() => open(t)} className={tab === t ? 'selected' : ''}>
-                                {t}
+                    <p>
+                        {fight ? (
+                            'Choose a move on your turn.'
+                        ) : choices.length ? (
+                            'Choose how to resolve the chapter.'
+                        ) : view.life.work.length ? (
+                            <button onClick={() => open('World')}>
+                                Work in progress · {view.life.work[0].minutes}m
                             </button>
-                        ))}
-                    </div>
-                    {tab === 'AI' && (
-                        <>
-                            <Prompt purpose="Personal" game={game} />
-                            {view.sight[selection] && (
-                                <Prompt
-                                    key={actor.region + '-' + selection}
-                                    purpose="Discovery"
-                                    game={game}
-                                    subject={selection}
-                                    draft={'Describe this ' + view.cells[selection] + ' as I approach.'}
-                                />
-                            )}
-                            <Prompt
-                                key={[frame.focus, frame.epoch, actor.region, actor.at].join('-')}
-                                purpose="Interpret"
-                                game={game}
-                                resolveCommand={(text) => parseCommand(text, view, frame.focus)}
-                                accept={(text) => void issue(text)}
-                            />
-                        </>
-                    )}
-                    {tab === 'World' && actor.journal[0] && <p aria-live="polite">{actor.journal[0]}</p>}
-                    {tab === 'World' && (
-                        <Society
-                            life={view.life}
-                            challenge={(resident) => void act({ kind: 'Challenge', resident })}
-                            camp={view.cells[actor.at] === 'Camp'}
-                            game={game}
-                            send={(order) => void act({ kind: 'Living', order })}
-                        />
-                    )}{' '}
-                    {tab === 'Journal' && (
-                        <>
-                            <div className="log">
-                                {actor.journal.map((entry, i) => (
-                                    <p key={i}>{entry}</p>
-                                ))}
-                            </div>
-                            <details>
-                                <summary>Journal commands</summary>
-                                <p>/north · /south · /east · /west · /inspect 3,7 · /interact east · /travel 2</p>
-                                <p>
-                                    /party create · /party join NAME · /party leave · /follow · /unfollow · /revive NAME
-                                </p>
-                                <p>/rest · /treat · /train insight · /strike · /defend · /flee · /roll 2d6</p>
-                                <p>/talk NAME · /gift NAME · /challenge NAME · /ability NAME · /choose 2</p>
-                                <p>
-                                    /craft · /research · /formation left · /sneak · /search · /tune 3 · /language NAME
-                                </p>
-                                <p>
-                                    Columns, rows and destinations start at one. Use exact names for nearby travelers
-                                    and residents.
-                                </p>
-                            </details>
-                            <form key={frame.focus} className="stack" onSubmit={(e) => void speak(e)}>
-                                <select
-                                    name="audience"
-                                    aria-label="Audience"
-                                    value={dest}
-                                    onChange={(e) => address(e.target.value)}
-                                >
-                                    {!view.life.allow_local && (
-                                        <option disabled value="Local">
-                                            Choose a channel
-                                        </option>
-                                    )}
-                                    {channels.map((c) => (
-                                        <option key={c}>{c}</option>
-                                    ))}
-                                    {view.life.radio && view.life.frequency > 0 && (
-                                        <option value="Radio">Radio {view.life.frequency}</option>
-                                    )}
-                                    {view.life.telepathy && actor.party && <option>Telepathy</option>}
-                                    {view.life.ooc && <option value="OutOfCharacter">Out of character</option>}
-                                    {view.life.letters &&
-                                        contacts.map((o) => (
-                                            <option key={'letter' + o.id} value={'!' + o.id}>
-                                                Letter · {o.name}
-                                            </option>
-                                        ))}
-                                    {view.life.allow_direct &&
-                                        view.others.map((o) => (
-                                            <option value={'@' + o.id} key={o.id}>
-                                                {o.name}
-                                            </option>
-                                        ))}
-                                </select>
-                                <div className="row">
-                                    <input name="say" placeholder="Speak or /roll 2d6" required maxLength={500} />
-                                    <button aria-label="Send">
-                                        <Send />
-                                    </button>
-                                </div>
-                            </form>
-                            <ReportForm game={game} others={view.others} />
-                        </>
-                    )}
-                    {tab === 'Dice' && <DiceTray cast={async (action) => (await act(action))?.actor.journal[0]} />}
-                    {tab === 'Travel' && (
-                        <p>
-                            {view.life.travel.enabled
-                                ? 'Travel · ' + view.life.travel.minutes + 'm · ' + view.life.travel.cost + ' supplies'
-                                : 'Travel is disabled'}
-                        </p>
-                    )}
-                    {tab === 'Travel' && view.life.travel.enabled && (
-                        <Travel
-                            departures={view.departures}
-                            regions={view.routes}
-                            origin={actor.region}
-                            theme={view.theme}
-                            visited={view.visited}
-                            travel={(region) => void act({ kind: 'Travel', region })}
-                        />
-                    )}
-                    {tab === 'Party' && (
-                        <>
-                            <button
-                                className="outline"
-                                onClick={() => void act({ kind: 'Party', leader: actor.party ? null : frame.focus })}
-                            >
-                                <Users />
-                                {actor.party ? 'Leave party' : 'Form party'}
-                            </button>
-                            {actor.party && actor.party !== frame.focus && (
-                                <button
-                                    onClick={() =>
-                                        void act({ kind: 'Follow', leader: actor.follow ? null : actor.party })
-                                    }
-                                >
-                                    {actor.follow ? 'Stop following' : 'Follow leader'}
-                                </button>
-                            )}
-                            <Posture
-                                rules={view.tactics}
-                                stance={actor.stance}
-                                act={(order) => void act({ kind: 'Tactic', order })}
-                            />
-                            <p>In sight</p>
-                            {view.others.map((o) => (
-                                <div key={o.id} className="bar">
-                                    {o.name} · {o.hp} HP
-                                    {o.party === o.id && (
-                                        <button onClick={() => void act({ kind: 'Party', leader: o.id })}>Join</button>
-                                    )}
-                                    <TargetActions
-                                        target={o.id}
-                                        rules={view.tactics}
-                                        ally={actor.party !== null && actor.party === o.party}
-                                        down={!o.hp}
-                                        cover={o.cover}
-                                        act={(order) => void act({ kind: 'Tactic', order })}
-                                    />
-                                    {view.pvp && (
-                                        <button onClick={() => void act({ kind: 'Duel', target: o.id })}>Attack</button>
-                                    )}
-                                    {!o.hp && (
-                                        <button onClick={() => void act({ kind: 'Assist', target: o.id })}>
-                                            Revive
-                                        </button>
-                                    )}
-                                </div>
-                            ))}
-                        </>
-                    )}
-                </aside>
-            </div>
+                        ) : resolved && doors ? (
+                            'Open Travel to see available routes.'
+                        ) : destination !== undefined ? (
+                            'Move next to ' + selected + ' to interact.'
+                        ) : !hasClue && nearby.some((i) => cells[i] === 'Guide') ? (
+                            'Ask the guide for a clue, then follow the trail.'
+                        ) : cells.some((c, i) => c === 'Beacon' && sight[i]) && !resolved ? (
+                            'Select the beacon to approach it.'
+                        ) : hasClue && cells.some((c, i) => c === 'Gate' && sight[i]) ? (
+                            'Select the gate to approach it. A failed lock attempt can start combat.'
+                        ) : (
+                            'Walk to the edge of the light to reveal more.'
+                        )}
+                    </p>
+                </section>
+                <Journal
+                    key={frame.focus}
+                    view={view}
+                    focus={frame.focus}
+                    dest={dest}
+                    speak={speak}
+                    address={address}
+                    open={open}
+                />
+            </aside>
         </div>
     );
 }

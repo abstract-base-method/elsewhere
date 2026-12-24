@@ -110,7 +110,15 @@ export function CharacterEntry({
                             </select>
                         </label>
                     )}
-                    {frame.customize && <OriginFields rules={rules} origin={origin} change={change} />}
+                    {frame.customize &&
+                        rules.species.length + rules.backgrounds.length + rules.traits.length + rules.points > 0 && (
+                            <details>
+                                <summary>Origin and attributes</summary>
+                                <div className="stack">
+                                    <OriginFields rules={rules} origin={origin} change={change} />
+                                </div>
+                            </details>
+                        )}
                 </>
             )}
             {additional && rules.companions && rules.simultaneous && (
@@ -136,18 +144,21 @@ export function CharacterEntry({
                 {additional ? 'Recruit at camp' : 'Enter world'}
             </button>
             {frame.customize && rules.imports && required === null && rules.creation === 'Free' && (
-                <label>
-                    Import and enter with a compatible identity
-                    <input
-                        type="file"
-                        accept=".json"
-                        onChange={(e) => {
-                            const file = e.currentTarget.files?.[0];
-                            if (file) void read(file);
-                            e.currentTarget.value = '';
-                        }}
-                    />
-                </label>
+                <details>
+                    <summary>Import a character</summary>
+                    <label>
+                        Import and enter with a compatible identity
+                        <input
+                            type="file"
+                            accept=".json"
+                            onChange={(e) => {
+                                const file = e.currentTarget.files?.[0];
+                                if (file) void read(file);
+                                e.currentTarget.value = '';
+                            }}
+                        />
+                    </label>
+                </details>
             )}
             {error && <p role="alert">{error}</p>}
         </div>
