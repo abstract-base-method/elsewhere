@@ -10,7 +10,7 @@ pub async fn current_session(request: Request, next: Next) -> laravel::Result<Re
     if let Some(user) = request.user::<crate::models::User>().await?
         && (user.suspended || request.session()?.get::<i64>("generation").unwrap_or(0) != user.generation)
     {
-        request.session()?.invalidate();
+        request.session()?.invalidate()?;
         return Err(laravel::abort(403));
     }
     Ok(next.run(request).await)
