@@ -205,10 +205,10 @@ impl World {
                 continue;
             }
             let n = u16::from(r.amount);
-            if !r.text.is_empty() && !matches!(r.then, Effect::Broadcast) {
+            if !r.text.is_empty() && !matches!(r.effect, Effect::Broadcast) {
                 a.note(&r.text)
             }
-            match r.then {
+            match r.effect {
                 Effect::Heal => a.heal(n),
                 Effect::Harm => a.hp = a.hp.saturating_sub(n),
                 Effect::Supply => a.supplies = a.supplies.saturating_add(n),

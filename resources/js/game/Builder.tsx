@@ -1,0 +1,409 @@
+import { useState, type FormEvent } from 'react';
+import { ArrowLeft, Download, Plus, Trash2 } from 'lucide-react';
+import { request } from '../connection';
+import {
+    checks,
+    effects,
+    generate,
+    preset,
+    rule,
+    start,
+    themes,
+    tiles,
+    titles,
+    triggers,
+    type Blueprint,
+    type Settings,
+    type Rule,
+    type Tile,
+} from './world';
+import { Grid } from './Grid';
+const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+export function download(blueprint: Blueprint) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(blueprint, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'elsewhere-world.json';
+    link.click();
+    URL.revokeObjectURL(url);
+}
+export function Builder({ initial }: { initial?: Blueprint }) {
+    const [bp, set] = useState(() => initial ?? preset(0, seed())),
+        [title, setTitle] = useState(initial ? 'New expedition' : titles[0]),
+        [page, show] = useState('Setting'),
+        [error, fail] = useState(''),
+        [busy, wait] = useState(false);
+    const [area, select] = useState(0),
+        [brush, paint] = useState<Tile>('Grove'),
+        [locks, lock] = useState<number[]>([]);
+    const region = bp.regions[area];
+    const change = (value: Partial<Blueprint>) => set({ ...bp, ...value });
+    const option = (settings: Partial<Settings>) => change({ settings: { ...bp.settings, ...settings } });
+    const updateRule = (i: number, value: Partial<Rule>) =>
+        change({ rules: bp.rules.map((r, n) => (i === n ? { ...r, ...value } : r)) });
+    const updateRegion = (changes: Partial<typeof region>) =>
+        change({ regions: bp.regions.map((r, i) => (area === i ? { ...region, ...changes } : r)) });
+    function load(world: Blueprint) {
+        set(world);
+        select(0);
+        lock([]);
+        fail('');
+    }
+    async function publish(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        wait(true);
+        const fields = Object.fromEntries(new FormData(e.currentTarget));
+        try {
+            const id = await request<number>('/games', {
+                ...fields,
+                title,
+                capacity: Number(fields.capacity),
+                blueprint: bp,
+            });
+            location.assign('/atlas?game=' + id);
+        } catch (err) {
+            fail(String(err));
+            wait(false);
+        }
+    }
+    return (
+        <div className="stack">
+            <a href="/atlas" className="quiet">
+                <ArrowLeft />
+                Return to atlas
+            </a>
+            <div className="row wrap">
+                <h1>World builder</h1>
+                <button className="outline" onClick={() => download(bp)}>
+                    <Download />
+                    Export
+                </button>
+            </div>
+            <div className="bar">
+                {['Setting', 'Map', 'Mechanics', 'Rules', 'Publish'].map((tab) => (
+                    <button key={tab} className={page === tab ? 'selected' : ''} onClick={() => show(tab)}>
+                        {tab}
+                    </button>
+                ))}
+            </div>
+            {error && <p role="alert">{error}</p>}
+            {page === 'Setting' && (
+                <>
+                    <div className="cards">
+                        {themes.map((theme, i) => (
+                            <button
+                                key={theme}
+                                className={'feature art art' + i + (bp.theme === i ? ' chosen' : '')}
+                                onClick={() => {
+                                    load(preset(i, seed()));
+                                    setTitle(titles[i]);
+                                }}
+                            >
+                                {theme}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="row wrap">
+                        <button
+                            className="outline"
+                            onClick={() => {
+                                load(preset(bp.theme, seed(), true));
+                                setTitle('Untitled expedition');
+                            }}
+                        >
+                            <Plus />
+                            Start blank
+                        </button>
+                        <label>
+                            Import a world file
+                            <input
+                                type="file"
+                                accept=".json"
+                                onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                        if (file.size > 150000) throw Error();
+                                        const value = JSON.parse(await file.text()) as Blueprint;
+                                        if (
+                                            !Array.isArray(value.regions) ||
+                                            !value.regions.length ||
+                                            !value.regions.every(
+                                                (r) =>
+                                                    Array.isArray(r.tiles) &&
+                                                    r.tiles.length === 192 &&
+                                                    r.tiles.every((t) => tiles.includes(t)),
+                                            ) ||
+                                            !Array.isArray(value.classes) ||
+                                            !value.settings ||
+                                            !Array.isArray(value.rules) ||
+                                            !themes[value.theme]
+                                        )
+                                            throw Error();
+                                        load(value);
+                                    } catch {
+                                        fail('Choose a valid Elsewhere world file.');
+                                    }
+                                }}
+                            />
+                        </label>
+                    </div>
+                    <div className="fields">
+                        <label>
+                            World name
+                            <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
+                        </label>
+                        <label>
+                            Character classes, comma separated
+                            <input
+                                value={bp.classes.join(',')}
+                                onChange={(e) => change({ classes: e.target.value.split(',') })}
+                            />
+                        </label>
+                        {(['intro', 'objective', 'guide', 'enemy'] as const).map((key) => (
+                            <label key={key}>
+                                {
+                                    {
+                                        intro: 'Opening journal entry',
+                                        objective: 'Objective',
+                                        enemy: 'Enemy name',
+                                        guide: 'Guide dialogue',
+                                    }[key]
+                                }
+                                <textarea value={bp[key]} onChange={(e) => change({ [key]: e.target.value })} />
+                            </label>
+                        ))}
+                    </div>
+                </>
+            )}
+            {page === 'Map' && (
+                <div className="columns">
+                    <Grid
+                        theme={bp.theme}
+                        cells={region.tiles}
+                        marked={locks}
+                        select={(i) => {
+                            if (i === start) return;
+                            updateRegion({ tiles: region.tiles.map((t, j) => (i === j ? brush : t)) });
+                            lock([...new Set([...locks, i])]);
+                        }}
+                    />
+                    <div className="panel stack">
+                        <label>
+                            Region
+                            <select
+                                value={area}
+                                onChange={(e) => {
+                                    select(Number(e.target.value));
+                                    lock([]);
+                                }}
+                            >
+                                {bp.regions.map((r, i) => (
+                                    <option key={i} value={i}>
+                                        {r.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            Name
+                            <input value={region.name} onChange={(e) => updateRegion({ name: e.target.value })} />
+                        </label>
+                        <button
+                            className="outline"
+                            disabled={bp.regions.length >= 8}
+                            onClick={() => {
+                                change({
+                                    regions: [...bp.regions, generate(bp.seed + bp.regions.length, 'New region')],
+                                });
+                                select(bp.regions.length);
+                                lock([]);
+                            }}
+                        >
+                            Add region
+                        </button>
+                        <div className="bar">
+                            {tiles.map((t) => (
+                                <button key={t} className={t === brush ? 'selected' : ''} onClick={() => paint(t)}>
+                                    {t}
+                                </button>
+                            ))}
+                        </div>
+                        <p>
+                            Painted cells stay locked during regeneration until you switch regions. The starting camp is
+                            fixed.
+                        </p>
+                        <label>
+                            Generation seed
+                            <input
+                                type="number"
+                                min={0}
+                                value={bp.seed}
+                                onChange={(e) => change({ seed: Number(e.target.value) >>> 0 })}
+                            />
+                        </label>
+                        <div className="row">
+                            <button
+                                className="outline"
+                                onClick={() => {
+                                    const map = generate(bp.seed + area, region.name);
+                                    for (const i of locks) map.tiles[i] = region.tiles[i];
+                                    updateRegion(map);
+                                }}
+                            >
+                                Regenerate
+                            </button>
+                            <button onClick={() => lock([])}>Unlock all</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {page === 'Mechanics' && (
+                <div className="fields panel">
+                    {Object.entries(bp.settings).map(([k, value]) => {
+                        const choices: Record<string, readonly string[]> = {
+                            check: checks,
+                            persistence: ['Session', 'Continuous', 'Hybrid'],
+                            death: ['Revive', 'Permanent', 'Respawn'],
+                            weather: ['Clear', 'Fog', 'Rain'],
+                        };
+                        const update = (next: string | boolean | number) => option({ [k]: next });
+                        return (
+                            <label key={k} className="setting">
+                                {k.replaceAll('_', ' ')}
+                                {choices[k] ? (
+                                    <select value={String(value)} onChange={(e) => update(e.target.value)}>
+                                        {choices[k].map((v) => (
+                                            <option key={v}>{v}</option>
+                                        ))}
+                                    </select>
+                                ) : typeof value === 'boolean' ? (
+                                    <input type="checkbox" checked={value} onChange={(e) => update(e.target.checked)} />
+                                ) : (
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        value={String(value)}
+                                        onChange={(e) => update(Number(e.target.value))}
+                                    />
+                                )}
+                            </label>
+                        );
+                    })}
+                </div>
+            )}
+            {page === 'Rules' && (
+                <>
+                    <p>Rules run in order. Only broadcast effects write to every journal.</p>
+                    {bp.rules.map((r, i) => (
+                        <div className="panel stack" key={i}>
+                            <div className="row wrap">
+                                <label>
+                                    When
+                                    <select
+                                        value={r.when}
+                                        onChange={(e) => updateRule(i, { when: e.target.value as Rule['when'] })}
+                                    >
+                                        {triggers.map((t) => (
+                                            <option key={t}>{t}</option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label>
+                                    Minimum level
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={10}
+                                        value={r.min_level}
+                                        onChange={(e) => updateRule(i, { min_level: Number(e.target.value) })}
+                                    />
+                                </label>
+                                <label>
+                                    Chance %
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        value={r.chance}
+                                        onChange={(e) => updateRule(i, { chance: Number(e.target.value) })}
+                                    />
+                                </label>
+                                <label>
+                                    Then
+                                    <select
+                                        value={r.effect}
+                                        onChange={(e) => updateRule(i, { effect: e.target.value as Rule['effect'] })}
+                                    >
+                                        {effects.map((t) => (
+                                            <option key={t}>{t}</option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label>
+                                    Amount
+                                    <input
+                                        type="number"
+                                        value={r.amount}
+                                        onChange={(e) => updateRule(i, { amount: Number(e.target.value) })}
+                                    />
+                                </label>
+                                <button
+                                    aria-label="Delete rule"
+                                    onClick={() => change({ rules: bp.rules.filter((_, j) => i !== j) })}
+                                >
+                                    <Trash2 />
+                                </button>
+                            </div>
+                            <label>
+                                Journal text
+                                <input
+                                    maxLength={300}
+                                    value={r.text}
+                                    onChange={(e) => updateRule(i, { text: e.target.value })}
+                                />
+                            </label>
+                        </div>
+                    ))}
+                    <button className="outline" onClick={() => change({ rules: [...bp.rules, rule()] })}>
+                        <Plus />
+                        Add rule
+                    </button>
+                </>
+            )}
+            {page === 'Publish' && (
+                <form onSubmit={publish} className="panel stack">
+                    <h2>{title}</h2>
+                    <p>
+                        {themes[bp.theme]} · {bp.regions.length} regions · {bp.rules.length} rules
+                    </p>
+                    <div className="fields">
+                        <label>
+                            Access
+                            <select name="visibility">
+                                {['Private', 'Public', 'Unlisted', 'Request'].map((mode) => (
+                                    <option key={mode}>{mode}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            Maximum players (0 for unlimited)
+                            <input type="number" name="capacity" defaultValue={0} min={0} required />
+                        </label>
+                        <label>
+                            Optional password
+                            <input type="password" name="passcode" autoComplete="new-password" />
+                        </label>
+                        <label>
+                            Admission question
+                            <input name="question" maxLength={180} />
+                        </label>
+                    </div>
+                    <button disabled={busy} className="primary">
+                        Create world
+                    </button>
+                </form>
+            )}
+        </div>
+    );
+}

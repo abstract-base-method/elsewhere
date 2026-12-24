@@ -1,0 +1,505 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import Echo from 'laravel-echo';
+import Pusher from 'pusher-js';
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowLeft,
+    ArrowRight,
+    Dices,
+    Compass,
+    Settings,
+    Heart,
+    Package,
+    Send,
+    Users,
+} from 'lucide-react';
+import { csrf, request, type Viewer } from '../connection';
+import { Grid } from './Grid';
+import { path, neighbors, width, blocks, type Tile } from './world';
+
+type Character = { id: number; name: string; hp: number; at: number; party: number | null };
+type Actor = Omit<Character, 'id'> & {
+    class: string;
+    region: number;
+    supplies: number;
+    infected: boolean;
+    xp: number;
+    resting: number | null;
+    follow: number | null;
+    journal: string[];
+};
+type View = {
+    actor: Actor;
+    level: number;
+    others: Character[];
+    cells: (Tile | null)[];
+    sight: boolean[];
+    routes: string[];
+    combat: null | { at: number; hp: number; turn: boolean; remaining: number; enemy: string };
+    time: number;
+    weather: string;
+    quest: string;
+    completed: boolean;
+    paused: boolean;
+    theme: number;
+    pvp: boolean;
+    global: boolean;
+    clock: number;
+};
+type Frame = {
+    title: string;
+    channel: string;
+    epoch: number;
+    manager: boolean;
+    classes: string[];
+    customize: boolean;
+    view: View | null;
+};
+type Action =
+    | { character: string; class: number }
+    | { kind: 'Move'; to: number }
+    | { kind: 'Travel'; region: number }
+    | { kind: 'Inspect' | 'Interact'; at: number }
+    | { kind: 'Strike' | 'Defend' | 'Flee' | 'Rest' | 'Treat' | 'Heartbeat' }
+    | { kind: 'Party' | 'Follow'; leader: number | null }
+    | { kind: 'Duel' | 'Assist'; target: number }
+    | { kind: 'Roll'; count: number; faces: number; share: boolean }
+    | { kind: 'Speak'; channel: string | { Direct: number }; text: string };
+
+function subscribe(channel: string, refresh: () => void, onStatus: (s: string) => void) {
+    const env = import.meta.env;
+    if (!env.VITE_REVERB_APP_KEY) {
+        onStatus('Local only');
+        return;
+    }
+    const secure = env.VITE_REVERB_SCHEME === 'https' || location.protocol === 'https:';
+    const port = Number(env.VITE_REVERB_PORT) || (secure ? 443 : 80);
+    const echo = new Echo({
+        broadcaster: 'reverb',
+        Pusher,
+        key: env.VITE_REVERB_APP_KEY,
+        wsHost: env.VITE_REVERB_HOST || location.hostname,
+        wsPort: port,
+        wssPort: port,
+        forceTLS: secure,
+        enabledTransports: ['ws', 'wss'],
+        auth: { headers: { 'X-CSRF-TOKEN': csrf() } },
+    });
+    echo.private(channel)
+        .listen('.world.changed', refresh)
+        .subscribed(() => {
+            onStatus('Live');
+            refresh();
+        })
+        .error(() => onStatus('Reconnecting'));
+    echo.connector.pusher.connection.bind('disconnected', () => onStatus('Offline'));
+    return () => echo.disconnect();
+}
+const moves = { ArrowLeft: -1, ArrowUp: -width, ArrowDown: width, ArrowRight: 1, a: -1, w: -width, d: 1, s: width };
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export function Play({ game, user }: { game: number; user: Viewer }) {
+    const base = '/games/' + game;
+    const [frame, setFrame] = useState<Frame>(),
+        [error, fail] = useState(''),
+        [status, connect] = useState('Connecting'),
+        [selection, select] = useState(-1),
+        [hover, preview] = useState(-1),
+        [tab, open] = useState('Journal'),
+        [dest, address] = useState('Local');
+    const seq = useRef(0),
+        walking = useRef(0),
+        pending = useRef(false);
+    const view = frame?.view;
+    const actor = view?.actor;
+    async function refresh() {
+        const n = ++seq.current;
+        try {
+            const f = await request<Frame>(base);
+            if (n === seq.current) setFrame(f);
+        } catch (e) {
+            fail(String(e));
+            setFrame(undefined);
+        }
+    }
+    useEffect(() => {
+        void refresh();
+        return () => {
+            walking.current++;
+        };
+    }, [game]);
+    useEffect(() => {
+        if (frame?.channel) return subscribe(frame.channel, refresh, connect);
+    }, [frame?.channel]);
+    async function act(action: Action) {
+        if (!frame || pending.current) return;
+        pending.current = true;
+        if (!('kind' in action) || action.kind !== 'Heartbeat') fail('');
+        try {
+            const next = await request<Frame>(base + '/command', {
+                action,
+                epoch: frame.epoch,
+                nonce: crypto.randomUUID(),
+            });
+            seq.current++;
+            setFrame(next);
+            return next.view;
+        } catch (e) {
+            fail(String(e));
+            void refresh();
+        } finally {
+            pending.current = false;
+        }
+    }
+    useEffect(() => {
+        if (!actor) return;
+        const id = setInterval(() => {
+            void act({ kind: 'Heartbeat' });
+        }, 10000);
+        return () => clearInterval(id);
+    }, [Boolean(actor), frame?.epoch]);
+    async function walk(to: number, manual = false) {
+        if (!view || !actor || view.combat) return;
+        const travel = ++walking.current;
+        const steps = path(view.cells, actor.at, to);
+        if (manual && steps.length !== 1) return;
+        if (!steps.length && actor.at !== to) {
+            fail('No known path. Explore the boundary first.');
+            return;
+        }
+        const danger = view.cells.flatMap((t, i) => (t === 'Guard' && view.sight[i] ? [i] : []));
+        for (const next of steps) {
+            if (walking.current !== travel) return;
+            const update = await act({ kind: 'Move', to: next });
+            if (
+                !update ||
+                update.combat ||
+                update.cells.some((t, i) => t === 'Guard' && update.sight[i] && !danger.includes(i))
+            )
+                return;
+            await wait(update.cells[next] === 'Grove' ? 385 : 208);
+        }
+    }
+    useEffect(() => {
+        const press = (e: KeyboardEvent) => {
+            if (e.target instanceof HTMLElement && e.target.closest('input,select,textarea,dialog')) return;
+            if (e.key === 'Escape') {
+                walking.current++;
+                select(-1);
+            }
+            if (actor && Object.hasOwn(moves, e.key)) {
+                e.preventDefault();
+                if (!e.repeat) void walk(actor.at + moves[e.key as keyof typeof moves], true);
+            }
+        };
+        window.addEventListener('keydown', press);
+        return () => window.removeEventListener('keydown', press);
+    });
+    const tabs = ['Journal', 'Party', 'Travel', 'Dice'];
+    function speak(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        const text = (new FormData(e.currentTarget).get('say') as string).trim();
+        const dice = text.match(/^\/roll (\d+)d(\d+)$/i);
+        if (dice) void act({ kind: 'Roll', count: Number(dice[1]), faces: Number(dice[2]), share: true });
+        else if (text === '/rest') void act({ kind: 'Rest' });
+        else if (text === '/treat') void act({ kind: 'Treat' });
+        else if (text.startsWith('/')) {
+            fail('Commands: /roll 2d6, /rest, /treat');
+            return;
+        } else
+            void act({ kind: 'Speak', text, channel: dest.startsWith('@') ? { Direct: Number(dest.slice(1)) } : dest });
+        e.currentTarget.reset();
+    }
+    if (!frame) return <p>{error || 'Opening map…'}</p>;
+    function enter(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        const fields = new FormData(e.currentTarget);
+        void act({
+            character: (fields.get('character') as string | null) || user.name,
+            class: Number(fields.get('class') || 0),
+        });
+    }
+    if (!actor || !view)
+        return (
+            <div className="columns">
+                <div className="stack">
+                    <span className="eyebrow">New expedition</span>
+                    <h1>{frame.title}</h1>
+                    <form onSubmit={enter} className="panel stack">
+                        <label>
+                            Character name
+                            <input
+                                name="character"
+                                required
+                                maxLength={48}
+                                defaultValue={user.name}
+                                disabled={!frame.customize}
+                            />
+                        </label>
+                        <label>
+                            Class
+                            <select name="class" disabled={!frame.customize}>
+                                {frame.classes.map((c, i) => (
+                                    <option value={i} key={i}>
+                                        {c}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        {error && <p role="alert">{error}</p>}
+                        <button className="primary">
+                            Enter world
+                            <ArrowRight />
+                        </button>
+                        {frame.manager && <a href={'/atlas?controls=' + game}>Manage world</a>}
+                    </form>
+                </div>
+                <div className="intro art art0" />
+            </div>
+        );
+    const nearby = [actor.at, ...neighbors(actor.at)].filter(
+        (i) => view.sight[i] && ['Guard', 'Gate', 'Ruin', 'Guide', 'Cache', 'Beacon'].includes(view.cells[i] ?? ''),
+    );
+    const fight = view.combat;
+    return (
+        <div className="stack">
+            <div className="row wrap">
+                <div>
+                    <div className="eyebrow">
+                        {frame.title} · {status}
+                    </div>
+                    <h2>{view.routes[actor.region]}</h2>
+                </div>
+                <div className="bar">
+                    <span>
+                        {view.weather} · Day {1 + Math.floor(view.time / 86400000)} ·{' '}
+                        {new Date(view.time % 86400000).toISOString().slice(11, 16)}
+                    </span>
+                    {frame.manager && (
+                        <a href={'/atlas?controls=' + game}>
+                            <Settings />
+                            Manage
+                        </a>
+                    )}
+                </div>
+            </div>
+            <div className="columns play">
+                <section className="stack">
+                    <div className="bar">
+                        <strong>{actor.name}</strong>
+                        <span>
+                            {actor.class} · Lv {view.level} · {actor.xp} XP
+                        </span>
+                        <span>
+                            <Heart />
+                            {actor.hp}/20
+                        </span>
+                        <span>
+                            <Package />
+                            {actor.supplies}
+                        </span>
+                        {actor.infected && <b>Infected</b>}
+                        {actor.resting && <b>Resting</b>}
+                        {view.paused && <b>Paused</b>}
+                    </div>
+                    <Grid
+                        theme={view.theme}
+                        cells={view.cells}
+                        sight={view.sight}
+                        at={actor.at}
+                        others={view.others.map((o) => o.at)}
+                        marked={path(view.cells, actor.at, hover)}
+                        hover={preview}
+                        select={(i) => {
+                            select(i);
+                            walking.current++;
+                            if (!blocks(view.cells[i])) void walk(i);
+                        }}
+                    />
+                    <div className="bar pad">
+                        {[ArrowLeft, ArrowUp, ArrowDown, ArrowRight].map((Icon, i) => (
+                            <button
+                                aria-label={Object.keys(moves)[i]}
+                                key={i}
+                                onClick={() => void walk(actor.at + [-1, -width, width, 1][i], true)}
+                            >
+                                <Icon />
+                            </button>
+                        ))}
+                        <button
+                            onClick={() => {
+                                walking.current++;
+                            }}
+                        >
+                            Stop
+                        </button>
+                    </div>
+                    {error && <p role="alert">{error}</p>}
+                    {fight ? (
+                        <div className="panel stack">
+                            <h3>
+                                {fight.enemy} · {fight.hp} HP · {fight.turn ? 'Your turn' : 'Waiting'} ·{' '}
+                                {Math.ceil(fight.remaining / 1000)}s
+                            </h3>
+                            <div className="bar">
+                                {(['Strike', 'Defend', 'Flee'] as const).map((kind) => (
+                                    <button key={kind} disabled={!fight.turn} onClick={() => void act({ kind })}>
+                                        {kind}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="bar">
+                            {nearby.map((at) => (
+                                <button
+                                    key={at}
+                                    className="selected"
+                                    onClick={() => void act({ kind: 'Interact', at })}
+                                >
+                                    Interact · {view.cells[at]}
+                                </button>
+                            ))}
+                            {view.sight[selection] && (
+                                <button onClick={() => void act({ kind: 'Inspect', at: selection })}>
+                                    Inspect {view.cells[selection]}
+                                </button>
+                            )}
+                            <button onClick={() => void act({ kind: 'Treat' })}>Use supply</button>
+                            {view.cells[actor.at] === 'Camp' && (
+                                <button onClick={() => void act({ kind: 'Rest' })}>Rest</button>
+                            )}
+                        </div>
+                    )}
+                </section>
+                <aside className="panel stack">
+                    <div className="eyebrow">
+                        <Compass />
+                        {view.completed ? 'Completed' : 'Objective'}
+                    </div>
+                    <h3>{view.quest || 'Explore freely'}</h3>
+                    <div className="bar">
+                        {tabs.map((t) => (
+                            <button key={t} onClick={() => open(t)} className={tab === t ? 'selected' : ''}>
+                                {t}
+                            </button>
+                        ))}
+                    </div>
+                    {tab === 'Journal' && (
+                        <>
+                            <div className="log">
+                                {actor.journal.map((entry, i) => (
+                                    <p key={i}>{entry}</p>
+                                ))}
+                            </div>
+                            <form className="stack" onSubmit={speak}>
+                                <select aria-label="Audience" value={dest} onChange={(e) => address(e.target.value)}>
+                                    {['Local', 'Whisper', 'Shout', 'Party', ...(view.global ? ['Global'] : [])].map(
+                                        (c) => (
+                                            <option key={c}>{c}</option>
+                                        ),
+                                    )}
+                                    {view.others.map((o) => (
+                                        <option value={'@' + o.id} key={o.id}>
+                                            {o.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <div className="row">
+                                    <input name="say" placeholder="Speak or /roll 2d6" required maxLength={500} />
+                                    <button aria-label="Send">
+                                        <Send />
+                                    </button>
+                                </div>
+                            </form>
+                        </>
+                    )}
+                    {tab === 'Dice' && (
+                        <form
+                            className="stack"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                const f = new FormData(e.currentTarget);
+                                void act({
+                                    kind: 'Roll',
+                                    count: Number(f.get('count')),
+                                    faces: Number(f.get('faces')),
+                                    share: f.has('share'),
+                                });
+                                open('Journal');
+                            }}
+                        >
+                            <label>
+                                Dice
+                                <input name="count" type="number" min={1} max={20} defaultValue={1} />
+                            </label>
+                            <label>
+                                Faces
+                                <input name="faces" type="number" min={2} max={1000} defaultValue={20} />
+                            </label>
+                            <label>
+                                Share with party
+                                <input type="checkbox" name="share" />
+                            </label>
+                            <button className="primary">
+                                <Dices />
+                                Roll
+                            </button>
+                        </form>
+                    )}
+                    {tab === 'Travel' && (
+                        <>
+                            <p>Travel from a camp or signpost.</p>
+                            {view.routes.map((r, region) => (
+                                <button
+                                    key={region}
+                                    className="outline"
+                                    onClick={() => void act({ kind: 'Travel', region })}
+                                >
+                                    {r}
+                                </button>
+                            ))}
+                        </>
+                    )}
+                    {tab === 'Party' && (
+                        <>
+                            <button
+                                className="outline"
+                                onClick={() => void act({ kind: 'Party', leader: actor.party ? null : user.viewer })}
+                            >
+                                <Users />
+                                {actor.party ? 'Leave party' : 'Form party'}
+                            </button>
+                            {actor.party && actor.party !== user.viewer && (
+                                <button
+                                    onClick={() =>
+                                        void act({ kind: 'Follow', leader: actor.follow ? null : actor.party })
+                                    }
+                                >
+                                    {actor.follow ? 'Stop following' : 'Follow leader'}
+                                </button>
+                            )}
+                            <p>In sight</p>
+                            {view.others.map((o) => (
+                                <div key={o.id} className="bar">
+                                    {o.name} · {o.hp} HP
+                                    {o.party === o.id && (
+                                        <button onClick={() => void act({ kind: 'Party', leader: o.id })}>Join</button>
+                                    )}
+                                    {view.pvp && (
+                                        <button onClick={() => void act({ kind: 'Duel', target: o.id })}>Attack</button>
+                                    )}
+                                    {!o.hp && (
+                                        <button onClick={() => void act({ kind: 'Assist', target: o.id })}>
+                                            Revive
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                        </>
+                    )}
+                </aside>
+            </div>
+        </div>
+    );
+}

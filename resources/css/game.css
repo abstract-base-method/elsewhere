@@ -1,0 +1,309 @@
+.wrap,
+.bar {
+    flex-wrap: wrap;
+}
+.bar,
+.bar button,
+.bar a,
+.bar span,
+.quiet {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.92rem;
+}
+.bar span,
+.quiet {
+    color: var(--muted);
+    margin-right: 0.5rem;
+}
+.bar button,
+.bar a {
+    padding: 0.52rem 0.78rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #17252885;
+}
+.bar button:hover,
+.bar a:hover,
+.bar button.selected {
+    color: var(--gold);
+    background: #282922;
+    border-color: var(--gold);
+}
+.panel,
+.worldCard {
+    background: linear-gradient(145deg, #142428, #101a1d);
+    border: 1px solid var(--line);
+    border-radius: 0.8rem;
+    overflow-wrap: anywhere;
+}
+.panel {
+    padding: 1.4rem;
+}
+.cards,
+.fields,
+.listing,
+.columns {
+    display: grid;
+    gap: 1.4rem;
+    align-items: start;
+}
+.cards {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+.fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+.setting {
+    text-transform: capitalize;
+}
+.listing {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 305px), 1fr));
+    margin-top: 1rem;
+}
+.worldCard {
+    overflow: hidden;
+}
+.worldCard > .art {
+    aspect-ratio: 1.95;
+}
+.worldCard > .stack {
+    padding: 1.4rem;
+}
+.feature {
+    border-radius: 8px;
+    aspect-ratio: 1.4;
+    box-shadow: inset 0 -70px 50px -20px #010b11;
+    padding: 1rem;
+    font: 500 1.2rem var(--serif);
+    display: flex;
+    align-items: end;
+}
+.chosen {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+}
+.empty {
+    display: grid;
+    gap: 1rem;
+    justify-items: center;
+    padding: 10vh 0;
+}
+.empty svg {
+    width: 4rem;
+    height: 4rem;
+    color: var(--gold);
+}
+.columns {
+    grid-template-columns: minmax(0, 1.8fr) minmax(340px, 1fr);
+}
+.columns > * {
+    min-width: 0;
+}
+.intro {
+    height: 60vh;
+    border-radius: 10px;
+}
+.shell:has(.play) {
+    padding: 1.2rem 4vw;
+}
+.play {
+    grid-template-columns: minmax(0, 2fr) minmax(365px, 1fr);
+}
+.play > section {
+    max-width: min(100%, 110vh);
+    margin: auto;
+    width: 100%;
+}
+.board {
+    --ground: #425e49;
+    --rock: #646963;
+    --shadow: #243331;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    grid-template-rows: repeat(12, 1fr);
+    aspect-ratio: 1.62;
+    border-radius: 0.5rem;
+    box-shadow:
+        0 9px #050a0b,
+        0 10px 0 #645d42,
+        0 20px 60px #0006;
+    background: #050b10;
+    border: 1px solid #777259;
+    isolation: isolate;
+}
+.biome1 {
+    --ground: #3b556f;
+    --rock: #70899c;
+    --shadow: #15293a;
+}
+.biome2 {
+    --ground: #372e51;
+    --rock: #744f82;
+    --shadow: #241639;
+}
+.biome3 {
+    --ground: #263939;
+    --rock: #526164;
+    --shadow: #172021;
+}
+.biome4 {
+    --ground: #6c5c41;
+    --rock: #846755;
+    --shadow: #302b21;
+}
+.square {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    min-width: 0;
+    background: radial-gradient(ellipse at top left, #ffffff09, #0001), var(--ground);
+    outline: 1px solid #17212030;
+}
+.square:nth-child(5n) {
+    background-image: linear-gradient(135deg, #1111, transparent);
+}
+.square.dark {
+    background: #081215;
+    outline-color: #0e191c;
+}
+.square.memory {
+    filter: brightness(0.45) saturate(0.5);
+}
+.square.Wall {
+    background: linear-gradient(145deg, #fff2, transparent), var(--rock);
+    border-radius: 12%;
+    transform: translateY(-18%);
+    box-shadow:
+        inset 0 2px #fff2,
+        0 7px var(--shadow),
+        0 12px 8px #0006;
+    z-index: 1;
+}
+.square.Water {
+    background: linear-gradient(165deg, #265666 25%, #347682 26%, #23505c 32%, #1e3a46);
+}
+.square svg,
+.token svg {
+    width: 72%;
+    height: 78%;
+    position: absolute;
+    stroke-width: 1.6;
+    transform: translateY(-14%);
+    filter: drop-shadow(1px 5px 3px #081010cc);
+    color: #ffdb8c;
+    fill: #745632;
+}
+.square.Grove svg {
+    color: #82ad81;
+    fill: #1c4134;
+    width: 88%;
+    height: 100%;
+}
+.square.Guard svg {
+    color: #ffb197;
+    fill: #9f3e35;
+}
+.square.Guide svg,
+.square.Exit svg {
+    color: #a4deeb;
+    fill: #235265;
+}
+.square.Beacon svg,
+.square.Camp svg {
+    color: #ffefa6;
+    fill: #e47e37;
+    filter: drop-shadow(0 0 12px #ffad36);
+}
+.square:hover,
+.square.marked {
+    box-shadow: inset 0 0 0 2px #fbd996;
+    z-index: 2;
+}
+.square.marked:before {
+    content: '';
+    background: #ffe7a6;
+    width: 18%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+}
+.token {
+    width: 6.25%;
+    height: 8.333%;
+    pointer-events: none;
+    position: absolute;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    transition:
+        top 0.19s linear,
+        left 0.19s linear;
+}
+.token svg {
+    border-radius: 50%;
+    background: #853b32;
+    fill: #f6cd8f;
+    color: #f6cd8f;
+    border: 2px solid #ffdfa1;
+    padding: 5%;
+    width: 80%;
+    height: 90%;
+    box-shadow: 0 0 22px #ffee99a6;
+}
+.token.friend svg {
+    background: #18495a;
+    color: #b2efe6;
+    fill: #b2efe6;
+    border-color: #befbff;
+}
+.log {
+    height: clamp(140px, 32vh, 450px);
+    overflow-y: auto;
+}
+.log p {
+    font-size: 0.95rem;
+    border-bottom: 1px solid #ffffff10;
+    padding: 0.7rem 0;
+}
+.log p:first-child {
+    color: var(--pale);
+}
+.pad {
+    display: none;
+}
+@media (max-width: 1000px), (pointer: coarse) {
+    .pad {
+        display: flex;
+    }
+    .pad button {
+        flex: 1;
+    }
+}
+@media (max-width: 960px) {
+    .columns,
+    .play {
+        grid-template-columns: 100%;
+    }
+    .intro {
+        display: none;
+    }
+    .play .panel {
+        padding: 1rem;
+    }
+    .shell {
+        padding: 2rem 4vw;
+    }
+    .bar button,
+    .bar a {
+        padding: 0.5rem;
+    }
+    .square.Wall {
+        box-shadow: 0 4px var(--shadow);
+    }
+    .play > section {
+        max-width: 100%;
+    }
+}
