@@ -289,3 +289,23 @@ impl World {
         self.knockouts(bp);
     }
 }
+impl World {
+    pub fn resume_at(&mut self, now: u64) {
+        self.last_tick = now
+    }
+    pub fn place(&mut self, region: usize, at: usize, tile: Tile) -> Outcome {
+        if at == START
+            || self.fights.iter().any(|f| f.region == region && f.at == at)
+            || self.actors.values().any(|a| a.region == region && a.at == at)
+        {
+            return Err("Tile occupied or protected.");
+        }
+        let cell = self
+            .regions
+            .get_mut(region)
+            .and_then(|r| r.tiles.get_mut(at))
+            .ok_or("Outside the map.")?;
+        *cell = tile;
+        Ok(())
+    }
+}
