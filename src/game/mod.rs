@@ -230,11 +230,15 @@ impl World {
     }
     pub fn observe(&mut self, id: Id, bp: &Blueprint) {
         if !bp.settings.tactics.memory {
+            // A visit can matter to a quest without granting terrain recall.
+            let a = self.actors.get_mut(&id).unwrap();
+            a.memory.entry(a.region).or_default();
             return;
         }
         let sight = self.visible(id, bp);
         let a = self.actors.get_mut(&id).unwrap();
-        let memory = a.memory.entry(a.region).or_insert_with(|| vec![None; SIZE]);
+        let memory = a.memory.entry(a.region).or_default();
+        memory.resize(SIZE, None);
         for (i, seen) in sight.into_iter().enumerate() {
             if seen {
                 memory[i] = Some(self.regions[a.region].tiles[i]);
@@ -254,7 +258,7 @@ impl World {
                 } else {
                     a.memory
                         .get(&a.region)
-                        .and_then(|m| m[i])
+                        .and_then(|m| m.get(i).copied().flatten())
                         .filter(|_| bp.settings.tactics.memory)
                 }
             })
@@ -289,7 +293,10 @@ impl World {
     }
 
     pub fn tell(&mut self, text: &str) {
-        for a in self.actors.values_mut() {
+        for (id, a) in &mut self.actors {
+            if self.roster.blocked.contains(id) {
+                continue;
+            }
             a.note(text)
         }
     }

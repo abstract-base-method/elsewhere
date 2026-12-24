@@ -42,3 +42,7 @@ Use `Narrate current events` to publish narration to everyone. This uses the own
 ## Change who is present
 
 Select a resident and choose `Remove from play` to record a loss. This immediately changes unfinished stories that require them. You can use `Restore resident` to return them to the map. To rewind the story as well, restore a snapshot taken before the loss. Wait until an ongoing encounter ends before removing or restoring a participant.
+
+## Intervene in a roster
+
+Choose the named character under the account that owns it. Check the destination region and tile before moving a traveler. Relocation ends rest, following and active tasks. It cannot remove a participant from a fight. Blocking a player revokes shared control, ends party membership for their characters and excludes them from new messages. Restoring a snapshot reapplies the current seat restrictions.

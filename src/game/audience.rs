@@ -20,6 +20,9 @@ pub struct Audience {
 }
 impl World {
     pub fn present(&self, id: Id, now: u64, bp: &Blueprint) -> bool {
+        if self.roster.blocked.contains(&id) {
+            return false;
+        }
         let a = &self.actors[&id];
         a.online(now)
             || self.fight(id).is_some()
@@ -55,6 +58,7 @@ impl Audience {
     pub fn changed(self, w: &World, bp: &Blueprint, source: Id) -> BTreeSet<Id> {
         let mut changed = BTreeSet::new();
         let mut points = BTreeSet::new();
+        let mut concealed = BTreeSet::new();
         for (before, after) in self.residents.into_iter().zip(w.resident_points(bp)) {
             if before != after {
                 points.extend(before);
@@ -70,11 +74,15 @@ impl Audience {
                 if previous == &current {
                     continue;
                 }
-                if previous.present {
+                if previous.present && previous.hidden {
+                    concealed.insert((previous.region, previous.at, previous.party));
+                } else if previous.present {
                     points.insert((previous.region, previous.at));
                 }
             }
-            if current.present {
+            if current.present && current.hidden {
+                concealed.insert((a.region, a.at, a.party));
+            } else if current.present {
                 points.insert((a.region, a.at));
             }
         }
@@ -99,11 +107,21 @@ impl Audience {
                 changed.insert(uid);
                 continue;
             }
-            if !points.iter().any(|(region, _)| *region == a.region) {
+            if !points.iter().any(|(region, _)| *region == a.region)
+                && !concealed.iter().any(|(region, _, _)| *region == a.region)
+            {
                 continue;
             }
             let sight = w.visible(uid, bp);
-            if points.iter().any(|(region, at)| *region == a.region && sight[*at]) {
+            if points.iter().any(|(region, at)| *region == a.region && sight[*at])
+                || concealed.iter().any(|(region, at, party)| {
+                    *region == a.region
+                        && sight[*at]
+                        && (a.stance.alert_until > w.last_tick
+                            || distance(a.at, *at) <= 1
+                            || party.is_some() && *party == a.party)
+                })
+            {
                 changed.insert(uid);
             }
         }

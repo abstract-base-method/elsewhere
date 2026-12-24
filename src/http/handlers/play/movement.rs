@@ -137,7 +137,7 @@ async fn commit(id: u64, steps: &[Step]) -> laravel::Result<Batch> {
         let grants: HashMap<_, _> = grants.iter().map(|g| ((g.player, g.nonce.as_str()), g)).collect();
         let at = now();
         let before = game.world.audience(&game.blueprint);
-        game.world.tick(&game.blueprint, at);
+        let mut advanced = false;
         let mut claimed = BTreeSet::new();
         let mut updated = false;
         let mut responses = BTreeSet::new();
@@ -158,6 +158,10 @@ async fn commit(id: u64, steps: &[Step]) -> laravel::Result<Batch> {
                 continue;
             }
             if !grant.replay && !claimed.contains(&key) {
+                if !advanced {
+                    game.world.tick(&game.blueprint, at);
+                    advanced = true;
+                }
                 let action = step.destination.map_or(Action::Heartbeat, |to| Action::Move { to });
 
                 // A rejected step may have updated its actor's cooldown. Other actors
@@ -201,6 +205,12 @@ async fn commit(id: u64, steps: &[Step]) -> laravel::Result<Batch> {
             changed = before.changed(&game.world, &game.blueprint, 0);
             changed = game.world.recipients(changed, 0, 0);
             changed.retain(|uid| !responses.contains(uid));
+        } else if advanced && !responses.is_empty() {
+            // Only replays succeeded. No speculative clock advancement was committed.
+            game.world = db::query!("SELECT world FROM games WHERE id={id}")
+                .scalar::<crate::game::World>()
+                .await?
+                .ok_or_else(|| laravel::abort(404))?;
         }
         Ok(Batch {
             game,

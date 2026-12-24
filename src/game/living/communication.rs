@@ -65,6 +65,9 @@ impl World {
         let radius = s.hearing as usize;
         let shout = if l.shout == 0 { radius * 2 } else { usize::from(l.shout) };
         for (&uid, b) in &mut self.actors {
+            if self.roster.blocked.contains(&uid) {
+                continue;
+            }
             if uid == id {
                 b.ready = now + 700;
                 b.note(&line);
