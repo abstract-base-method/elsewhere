@@ -1,6 +1,7 @@
 use crate::http::handlers::art;
 use crate::http::handlers::games;
 use crate::http::handlers::guide;
+use crate::http::handlers::reports;
 use crate::http::handlers::story;
 use crate::http::handlers::{controls, play};
 use crate::http::handlers::{session, welcome};
@@ -29,6 +30,13 @@ pub fn routes(route: &mut Router) {
     route
         .post("/games/{id}/controls", controls::update)
         .middleware(Throttle::per_minute(60));
+    route.get("/reports", reports::index);
+    route
+        .post("/reports/{id}", reports::update)
+        .middleware(Throttle::per_minute(30));
+    route
+        .post("/games/{id}/reports", reports::store)
+        .middleware(Throttle::per_minute(5));
     route.get("/admin", controls::index);
     route
         .post("/admin", controls::admin)

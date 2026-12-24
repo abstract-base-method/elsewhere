@@ -57,6 +57,14 @@ pub async fn command(
         if epoch != g.epoch {
             return Err(laravel::abort_with(409, "World restored. Reload before acting."));
         }
+        if matches!(intent, Intent::Play(Action::Speak { .. }))
+            && db::query!("SELECT EXISTS(SELECT 1 FROM seats WHERE game={id} AND player={uid} AND muted_until>now())")
+                .scalar::<bool>()
+                .await?
+                .unwrap_or(false)
+        {
+            return Err(laravel::abort_with(403, "Chat is temporarily muted in this world."));
+        }
         let time = now();
         if !heartbeat
             && db::query!("INSERT INTO receipts(game,player,nonce) VALUES({id},{uid},{nonce}) ON CONFLICT DO NOTHING")

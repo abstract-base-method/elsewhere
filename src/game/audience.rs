@@ -100,3 +100,12 @@ impl Audience {
         changed
     }
 }
+
+impl World {
+    pub fn can_identify(&self, viewer: Id, target: Id, bp: &Blueprint, now: u64) -> bool {
+        let (Some(a), Some(b)) = (self.actors.get(&viewer), self.actors.get(&target)) else {
+            return false;
+        };
+        viewer != target && a.region == b.region && self.present(target, now, bp) && self.visible(viewer, bp)[b.at]
+    }
+}

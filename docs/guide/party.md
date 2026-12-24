@@ -15,3 +15,7 @@ Your journal keeps the latest sixty entries. It also contains discoveries, rule 
 ## Roll together
 
 Open `Dice`, choose a count and number of faces and select whether to share with the party. The server rolls the dice. In the journal, `/roll 2d6` shares a roll with your party.
+
+## Report a problem
+
+Open the report form in the journal. Choose a visible character or the whole world. Describe the incident for server moderators. The form sends only your description and the account and world references. Other players do not see it.

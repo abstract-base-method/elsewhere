@@ -1,3 +1,4 @@
+import { ReportForm } from './Reports';
 import { skills, type Skill } from './Chapters';
 import { Prompt } from './Story';
 import { useArt } from './Art';
@@ -504,6 +505,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                                     </button>
                                 </div>
                             </form>
+                            <ReportForm game={game} others={view.others} />
                         </>
                     )}
                     {tab === 'Dice' && (

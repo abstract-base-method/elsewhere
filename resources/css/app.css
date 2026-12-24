@@ -448,3 +448,39 @@ dialog > .row {
         animation: none !important;
     }
 }
+
+header nav span {
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+summary {
+    cursor: pointer;
+    color: var(--muted);
+}
+summary:hover {
+    color: var(--gold);
+}
+details[open] summary {
+    margin-bottom: 0.75rem;
+}
+@media (max-width: 1000px) {
+    header nav {
+        gap: 1rem;
+    }
+    header nav span {
+        display: none;
+    }
+}
+@media (max-width: 680px) {
+    header:has(nav a[href='/atlas']) {
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    header nav:has(a[href='/atlas']) {
+        width: 100%;
+        justify-content: space-between;
+        gap: 0.4rem;
+    }
+}
