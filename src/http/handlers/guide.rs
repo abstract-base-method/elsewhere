@@ -31,18 +31,18 @@ pub async fn show(user: Authenticated<User>) -> laravel::Result<Page> {
         chapter!("encounters"),
         chapter!("narration"),
     ];
-    if matches!(user.role, Role::Creator | Role::Admin) {
+    if user.permissions().create {
         chapters.push(chapter!("building"));
     }
     if user.role == Role::Admin
-        || db::query!("SELECT EXISTS(SELECT 1 FROM seats WHERE player={viewer} AND status='dm')")
+        || db::query!("SELECT EXISTS(SELECT 1 FROM seats WHERE player={viewer} AND (status='dm' OR (status='player' AND powers IS NOT NULL)))")
             .scalar::<bool>()
             .await?
             .unwrap_or(false)
     {
         chapters.push(chapter!("direction"));
     }
-    if matches!(user.role, Role::Moderator | Role::Admin) {
+    if user.permissions().moderate {
         chapters.push(chapter!("moderation"));
     }
     if user.role == Role::Admin {
@@ -55,6 +55,7 @@ pub async fn show(user: Authenticated<User>) -> laravel::Result<Page> {
             name => &user.name,
             viewer => viewer,
             role => user.role,
+            permissions => user.permissions(),
             chapters => chapters,
         },
     ))

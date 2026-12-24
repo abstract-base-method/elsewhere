@@ -1,13 +1,10 @@
 use super::games::{Game, now};
-use crate::{
-    access,
-    models::{Role, User},
-};
+use crate::{access, models::User};
 use laravel::{auth::Authenticated, db, prelude::*};
 use serde::{Deserialize, Serialize};
 
 fn require_moderator(user: &User) -> laravel::Result<()> {
-    if matches!(user.role, Role::Admin | Role::Moderator) && !user.suspended {
+    if user.permissions().moderate && !user.suspended {
         Ok(())
     } else {
         Err(laravel::abort(403))
@@ -118,6 +115,7 @@ pub async fn update(
             if db::query!(
                 "UPDATE seats s SET muted_until=now()+interval '24 hours' FROM users u
                  WHERE s.game={game} AND s.player={target} AND u.id=s.player AND u.role NOT IN ('admin','moderator')
+                 AND NOT COALESCE((u.overrides->>'moderate')::boolean,false)
                  AND s.status='player'"
             ).update().await? == 0 {
                 return Err(laravel::abort_with(403, "Escalate staff or DM incidents to a server administrator."));

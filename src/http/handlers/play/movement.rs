@@ -116,12 +116,13 @@ async fn commit(id: u64, steps: &[Step]) -> laravel::Result<Batch> {
             .collect::<Vec<_>>()
     );
     db::transaction(async |_| {
-        let mut game = db::query!("SELECT g.*,NULL::text AS seat FROM games g WHERE id={id} FOR UPDATE")
-            .select_one_as::<Game>()
-            .await?
-            .ok_or_else(|| laravel::abort(404))?;
+        let mut game =
+            db::query!("SELECT g.*,NULL::text AS seat, NULL::jsonb AS grants FROM games g WHERE id={id} FOR UPDATE")
+                .select_one_as::<Game>()
+                .await?
+                .ok_or_else(|| laravel::abort(404))?;
         let grants = db::query!(
-            "SELECT s.player, u.generation, s.status='dm' AS director, r.nonce,
+            "SELECT s.player, u.generation, (s.status='dm' OR s.powers IS NOT NULL) AS director, r.nonce,
                     c.nonce IS NOT NULL AS replay
              FROM jsonb_to_recordset({requested}::jsonb) AS r(player bigint,nonce text)
              JOIN seats s ON s.game={id} AND s.player=r.player AND s.status IN ('player','dm')

@@ -438,3 +438,15 @@ details[open] summary {
         animation: none;
     }
 }
+
+.policies {
+    flex: 1 0 100%;
+}
+.policies[open] summary {
+    margin-block-end: 1rem;
+}
+.policies summary,
+.panel summary {
+    color: var(--gold);
+    cursor: pointer;
+}

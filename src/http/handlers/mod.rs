@@ -1,9 +1,12 @@
+pub mod admin;
 pub mod art;
 pub mod blueprints;
 pub mod controls;
 pub mod games;
 pub mod guide;
 pub mod play;
+mod powers;
+pub mod presets;
 pub mod reports;
 pub mod session;
 pub mod story;

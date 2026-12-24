@@ -83,6 +83,7 @@ export type Listing = {
     manager: boolean;
     question: string | null;
     protected: boolean;
+    allowlist: boolean;
 };
 export const themes = ['Fantasy', 'Sci-fi', 'Cyberpunk', 'Horror', 'Post-apocalypse'];
 export const titles = ['The Sunken Reach', 'Orbital Drift', 'Neon Veil', 'Hollow House', 'The Last Crossing'];

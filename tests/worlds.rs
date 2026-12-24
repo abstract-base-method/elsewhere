@@ -54,7 +54,7 @@ async fn private_game_checks_access_and_replays(app: Application) -> laravel::Re
         .assert_not_found();
     app.post(format!("{url}/controls"))
         .acting_as(&owner)
-        .json(json!({"change":{"kind":"Invite","email":player.email}}))
+        .json(json!({"reason":"Party invitation","change":{"kind":"Invite","email":player.email}}))
         .await
         .assert_ok();
     app.post(format!("{url}/join"))
@@ -148,7 +148,7 @@ async fn private_game_checks_access_and_replays(app: Application) -> laravel::Re
         .assert_status(403);
     app.post(format!("{url}/controls"))
         .acting_as(&owner)
-        .json(json!({"change":{"kind":"Seat","player":player.id,"status":"blocked"}}))
+        .json(json!({"reason":"Block","change":{"kind":"Seat","player":player.id,"status":"blocked"}}))
         .await
         .assert_ok();
     app.get(&url).acting_as(&player).await.assert_not_found();

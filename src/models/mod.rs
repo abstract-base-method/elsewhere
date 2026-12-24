@@ -1,3 +1,3 @@
 mod user;
 
-pub use user::{Role, User, UserFactory};
+pub use user::{Overrides, Permissions, Role, User, UserFactory};

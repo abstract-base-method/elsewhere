@@ -1,4 +1,6 @@
-use crate::http::handlers::{art, blueprints, controls, games, guide, play, reports, session, story, welcome};
+use crate::http::handlers::{
+    admin, art, blueprints, controls, games, guide, play, presets, reports, session, story, welcome,
+};
 use laravel::{http::middleware::Throttle, prelude::*};
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -14,8 +16,19 @@ pub fn routes(route: &mut Router) {
     route
         .post("/blueprints", blueprints::store)
         .middleware(Throttle::per_minute(20));
+    route.get("/presets", presets::index);
+    route.get("/presets/{id}", presets::show);
+    route
+        .post("/presets", presets::store)
+        .middleware(Throttle::per_minute(15));
+    route
+        .post("/games/{id}/spectate", controls::spectate)
+        .middleware(Throttle::per_minute(20));
     route.get("/games", games::index);
     route.post("/games", games::store).middleware(Throttle::per_minute(20));
+    route
+        .post("/games/{id}/admission", games::admission)
+        .middleware(Throttle::per_minute(20));
     route
         .post("/games/{id}/join", games::join)
         .middleware(Throttle::per_minute(20));
@@ -34,10 +47,8 @@ pub fn routes(route: &mut Router) {
     route
         .post("/games/{id}/reports", reports::store)
         .middleware(Throttle::per_minute(5));
-    route.get("/admin", controls::index);
-    route
-        .post("/admin", controls::admin)
-        .middleware(Throttle::per_minute(40));
+    route.get("/admin", admin::index);
+    route.post("/admin", admin::update).middleware(Throttle::per_minute(40));
     route.get("/games/{id}/art", art::index);
     route
         .post("/games/{id}/art", art::store)

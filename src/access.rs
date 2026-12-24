@@ -24,10 +24,12 @@ pub async fn invite(actor: Option<u64>, email: &str, role: Role) -> laravel::Res
     let token = laravel::str::random(48);
     let hash = digest(&token);
     db::transaction(async |_| {
-        let id = db::query!("INSERT INTO invitations (digest,email,role) VALUES ({hash},{email},{role}) RETURNING id")
-            .insert_returning_id()
-            .await?
-            .unwrap();
+        let id = db::query!(
+            "INSERT INTO invitations (digest,email,role,issuer) VALUES ({hash},{email},{role},{actor}) RETURNING id"
+        )
+        .insert_returning_id()
+        .await?
+        .unwrap();
         record(actor, "invite", id).await
     })
     .await?;

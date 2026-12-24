@@ -1,3 +1,4 @@
+use super::powers::Powers;
 use crate::{
     access,
     game::{Blueprint, Outcome, World},
@@ -42,13 +43,14 @@ pub struct Listing {
     manager: bool,
     question: Option<String>,
     protected: bool,
+    allowlist: bool,
 }
 pub async fn index(user: Authenticated<User>) -> laravel::Result<Json<Vec<Listing>>> {
     let uid = user.id;
     let admin = user.role == Role::Admin;
     Ok(Json(db::query!("SELECT g.id,g.title,g.visibility,g.capacity,(g.blueprint->>'theme')::int AS theme,
  (SELECT count(*) FROM seats WHERE game=g.id AND status IN ('player','dm')) AS players,s.status AS seat,
- (g.owner={uid} OR {admin} OR coalesce(s.status='dm',false)) AS manager,g.question,g.passcode IS NOT NULL AS protected
+ (g.owner={uid} OR {admin} OR coalesce(s.status='dm',false) OR s.powers IS NOT NULL) AS manager,g.allowlist,g.question,g.passcode IS NOT NULL AS protected
  FROM games g LEFT JOIN seats s ON s.game=g.id AND s.player={uid}
  WHERE (g.visibility IN ('Public','Request') OR s.status IS NOT NULL OR {admin}) AND (s.status IS DISTINCT FROM 'blocked' OR {admin})
  ORDER BY g.updated_at DESC").select_as().await?))
@@ -62,6 +64,7 @@ pub struct CreateGame {
     visibility: Visibility,
     #[validate(min_value(0))]
     capacity: i32,
+    allowlist: Option<bool>,
     passcode: Option<Password>,
     #[validate(max_length(180))]
     question: Option<String>,
@@ -69,17 +72,32 @@ pub struct CreateGame {
 }
 
 pub async fn store(user: Authenticated<User>, Valid(form): Valid<CreateGame>) -> laravel::Result<Json<u64>> {
-    if !matches!(user.role, Role::Admin | Role::Creator) {
+    if !user.permissions().create {
         return Err(laravel::abort(403));
     }
     let CreateGame {
         title,
         visibility,
         capacity,
+        allowlist,
         passcode,
         question,
         blueprint,
     } = form;
+    let allowlist = allowlist.unwrap_or(false);
+    if question
+        .as_ref()
+        .is_some_and(|text| text.lines().count() > 5 || text.lines().any(|line| line.trim().is_empty()))
+    {
+        return Err(laravel::abort_with(422, "Use up to five questions, one per line."));
+    }
+    if user
+        .overrides
+        .players
+        .is_some_and(|max| capacity == 0 || capacity as u32 > max)
+    {
+        return Err(laravel::abort_with(422, "Use a capacity within your account limit."));
+    }
     let blueprint: Blueprint = decode(blueprint)?;
     valid(blueprint.validate())?;
     let passcode = match passcode {
@@ -90,9 +108,17 @@ pub async fn store(user: Authenticated<User>, Valid(form): Valid<CreateGame>) ->
     let uid = user.id;
     let link = laravel::str::random(40);
     db::transaction(async |_| {
+        user.lock_resources().await?;
+        if let Some(limit) = user.overrides.worlds {
+            let count = db::query!("SELECT count(*) FROM games WHERE owner={uid}")
+                .scalar::<i64>().await?.unwrap_or_default();
+            if count >= i64::from(limit) {
+                return Err(laravel::abort_with(422, "World quota reached."));
+            }
+        }
         let id = db::query!(
-            "INSERT INTO games(owner,title,visibility,capacity,passcode,question,blueprint,world,link)
- VALUES({uid},{title},{visibility},{capacity},{passcode},{question},{blueprint},{world},{link}) RETURNING id"
+            "INSERT INTO games(owner,title,visibility,capacity,passcode,question,blueprint,world,link,allowlist)
+             VALUES({uid},{title},{visibility},{capacity},{passcode},{question},{blueprint},{world},{link},{allowlist}) RETURNING id"
         )
         .insert_returning_id()
         .await?
@@ -116,17 +142,19 @@ pub(super) struct Game {
     pub blueprint: Blueprint,
     pub world: World,
     pub seat: Option<String>,
+    pub grants: Option<Powers>,
+    pub allowlist: bool,
     pub visibility: Visibility,
     capacity: i32,
     passcode: Option<PasswordHash>,
-    question: Option<String>,
+    pub question: Option<String>,
 }
 impl Game {
     pub fn admin(&self, u: &User) -> bool {
         self.owner == u.id || u.role == Role::Admin
     }
     pub fn manages(&self, u: &User) -> bool {
-        self.admin(u) || self.seat.as_deref() == Some("dm")
+        self.powers(u) != Powers::default()
     }
     pub fn allows(&self) -> bool {
         matches!(self.seat.as_deref(), Some("dm" | "player"))
@@ -135,7 +163,7 @@ impl Game {
         let uid = user.id;
         let generation = user.generation;
         db::query!(
-            "SELECT g.*, s.status AS seat
+            "SELECT g.*, s.status AS seat, s.powers AS grants
              FROM games g LEFT JOIN seats s ON s.game=g.id AND s.player={uid}
              WHERE g.id={id}
              AND EXISTS (SELECT 1 FROM users WHERE id={uid} AND NOT suspended AND generation={generation})"
@@ -184,6 +212,33 @@ pub struct Join {
     #[validate(max_length(500))]
     answer: Option<String>,
 }
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Link {
+    #[validate(required, max_length(40))]
+    link: String,
+}
+
+// Only disclose an unlisted world's application to an authenticated link holder.
+pub async fn admission(
+    user: Authenticated<User>,
+    Params(id): Params<u64>,
+    Valid(form): Valid<Link>,
+) -> laravel::Result<Json<Value>> {
+    let g = Game::read(id, &user).await?;
+    if g.visibility != Visibility::Unlisted
+        || g.link != form.link
+        || g.seat.as_deref() == Some("blocked")
+        || (g.allowlist && g.seat.is_none())
+    {
+        return Err(laravel::abort(404));
+    }
+    Ok(Json(serde_json::json!({
+        "id":id, "title":g.title, "protected":g.passcode.is_some(), "question":g.question, "seat":g.seat
+    })))
+}
+
 pub async fn join(
     user: Authenticated<User>,
     Params(id): Params<u64>,
@@ -197,6 +252,7 @@ pub async fn join(
         }
         let invited = g.seat.as_deref() == Some("invited");
         if g.seat.as_deref() == Some("blocked")
+            || (!invited && g.allowlist)
             || (!invited
                 && match g.visibility {
                     Visibility::Private => true,
@@ -215,8 +271,13 @@ pub async fn join(
                     return Err(laravel::abort(403));
                 }
             }
-            if g.question.is_some() && form.answer.is_none() {
-                return Err(laravel::abort_with(422, "Please answer the admission question."));
+            if let Some(questions) = &g.question {
+                let answer = form.answer.as_deref().unwrap_or_default();
+                if answer.lines().count() != questions.lines().count()
+                    || answer.lines().any(|line| line.trim().is_empty())
+                {
+                    return Err(laravel::abort_with(422, "Please answer each admission question."));
+                }
             }
         }
         g.space().await?;

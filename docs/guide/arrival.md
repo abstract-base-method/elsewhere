@@ -18,3 +18,7 @@ Select `Play`, then `Enter world`. Your host may let you choose a name and class
 ## A small first journey
 
 Walk toward a guide, then select `Interact`. Read the clue in your journal. Look for a cache before you approach a beacon. Each party can explore independently, but the first successful decision at a beacon changes the world for everyone.
+
+## Apply for a seat
+
+A host can require an invitation even when the world appears in the atlas. For open applications, answer each question on the form. Only people with membership management powers see your answers. Leave out sensitive information. A direct game invitation skips the questionnaire and world password. It still requires an active account and space in the world.
