@@ -128,23 +128,9 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                                     if (!file) return;
                                     try {
                                         if (file.size > 150000) throw Error();
-                                        const value = JSON.parse(await file.text()) as Blueprint;
-                                        if (
-                                            !Array.isArray(value.regions) ||
-                                            !value.regions.length ||
-                                            !value.regions.every(
-                                                (r) =>
-                                                    Array.isArray(r.tiles) &&
-                                                    r.tiles.length === 192 &&
-                                                    r.tiles.every((t) => tiles.includes(t)),
-                                            ) ||
-                                            !Array.isArray(value.classes) ||
-                                            !value.settings ||
-                                            !Array.isArray(value.rules) ||
-                                            !themes[value.theme]
-                                        )
-                                            throw Error();
-                                        load(value);
+                                        const blueprint: unknown = JSON.parse(await file.text());
+                                        const draft = await request<Blueprint>('/blueprints', { blueprint });
+                                        load(draft);
                                     } catch {
                                         fail('Choose a valid Elsewhere world file.');
                                     }

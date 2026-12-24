@@ -16,7 +16,7 @@ type Management = {
     owner: boolean;
     paused: boolean;
     blueprint: Blueprint;
-    link: string;
+    link: string | null;
     visibility: string;
     members: { player: number; name: string; answer: string; status: string }[];
     saves: { id: number; stamp: string }[];
@@ -173,7 +173,7 @@ export function Controls({ game, admin }: { game: number; admin: boolean }) {
                 <button onClick={() => download(g.blueprint)}>Export blueprint</button>
                 <button onClick={() => edit(true)}>Clone in builder</button>
             </div>
-            {g.visibility === 'Unlisted' && (
+            {g.owner && g.link && g.visibility === 'Unlisted' && (
                 <label>
                     Unlisted link
                     <input readOnly value={location.origin + '/atlas?join=' + game + '&key=' + g.link} />

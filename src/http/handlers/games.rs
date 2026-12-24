@@ -131,9 +131,28 @@ impl Game {
     pub fn allows(&self) -> bool {
         matches!(self.seat.as_deref(), Some("dm" | "player"))
     }
-    pub async fn lock(id: u64, uid: u64) -> laravel::Result<Self> {
-        db::query!("SELECT g.*, (SELECT status FROM seats WHERE game=g.id AND player={uid}) AS seat FROM games g WHERE g.id={id} FOR UPDATE")
- .select_one_as().await?.ok_or_else(||laravel::abort(404))
+    pub async fn read(id: u64, user: &User) -> laravel::Result<Self> {
+        let uid = user.id;
+        let generation = user.generation;
+        db::query!(
+            "SELECT g.*, s.status AS seat
+             FROM games g LEFT JOIN seats s ON s.game=g.id AND s.player={uid}
+             WHERE g.id={id}
+             AND EXISTS (SELECT 1 FROM users WHERE id={uid} AND NOT suspended AND generation={generation})"
+        )
+        .select_one_as()
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+    }
+
+    // Writers take the lock first. A second statement sees membership changes committed
+    // while waiting, including a concurrent block, under PostgreSQL READ COMMITTED.
+    pub async fn lock(id: u64, user: &User) -> laravel::Result<Self> {
+        db::query!("SELECT id FROM games WHERE id={id} FOR UPDATE")
+            .scalar::<u64>()
+            .await?
+            .ok_or_else(|| laravel::abort(404))?;
+        Self::read(id, user).await
     }
     pub async fn space(&self) -> laravel::Result<()> {
         let id = self.id;
@@ -172,7 +191,7 @@ pub async fn join(
 ) -> laravel::Result<Json<String>> {
     let uid = user.id;
     db::transaction(async |_| {
-        let g = Game::lock(id, uid).await?;
+        let g = Game::lock(id, &user).await?;
         if g.allows() {
             return Ok(Json("player".into()));
         }

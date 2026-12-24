@@ -76,12 +76,19 @@ pub async fn update(
         Mode::Managed if !settings.managed => return Err(laravel::abort(403)),
         _ => (None, None, None),
     };
-    db::transaction(async |_|{
- db::query!("INSERT INTO ai_profiles(player,provider,endpoint,model,encrypted_key) VALUES({id},{mode},{endpoint},{model},{key})
- ON CONFLICT(player) DO UPDATE SET provider=EXCLUDED.provider,endpoint=EXCLUDED.endpoint,model=EXCLUDED.model,encrypted_key=EXCLUDED.encrypted_key").insert().await?;
- access::record(Some(id),"AI connection",format!("{mode:?}")).await?;
- Ok(Json(true))
- }).await
+    db::transaction(async |_| {
+        db::query!(
+            "INSERT INTO ai_profiles(player,provider,endpoint,model,encrypted_key)
+             VALUES({id},{mode},{endpoint},{model},{key})
+             ON CONFLICT(player) DO UPDATE SET provider=EXCLUDED.provider,endpoint=EXCLUDED.endpoint,
+             model=EXCLUDED.model,encrypted_key=EXCLUDED.encrypted_key"
+        )
+        .insert()
+        .await?;
+        access::record(Some(id), "AI connection", format!("{mode:?}")).await?;
+        Ok(Json(true))
+    })
+    .await
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
 pub enum Purpose {
@@ -105,8 +112,10 @@ pub async fn generate(
 ) -> laravel::Result<Json<Value>> {
     let uid = user.id;
     let Prompt { purpose, game, prompt } = input;
+    let mut original_epoch = None;
     let (billing, context) = if let Some(id) = game {
-        let g = Game::lock(id, uid).await?;
+        let g = Game::read(id, &user).await?;
+        original_epoch = Some(g.epoch);
         if purpose == Purpose::World {
             if !g.manages(&user) {
                 return Err(laravel::abort(403));
@@ -199,9 +208,12 @@ pub async fn generate(
         && let Some(id) = game
     {
         db::transaction(async |_| {
-            let mut g = Game::lock(id, uid).await?;
+            let mut g = Game::lock(id, &user).await?;
             if !g.manages(&user) {
                 return Err(laravel::abort(403));
+            }
+            if Some(g.epoch) != original_epoch {
+                return Err(laravel::abort_with(409, "World restored during narration."));
             }
             g.world.tell(&format!("Narrator · {text}"));
             g.persist().await?;

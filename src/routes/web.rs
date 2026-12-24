@@ -1,10 +1,4 @@
-use crate::http::handlers::art;
-use crate::http::handlers::games;
-use crate::http::handlers::guide;
-use crate::http::handlers::reports;
-use crate::http::handlers::story;
-use crate::http::handlers::{controls, play};
-use crate::http::handlers::{session, welcome};
+use crate::http::handlers::{art, blueprints, controls, games, guide, play, reports, session, story, welcome};
 use laravel::{http::middleware::Throttle, prelude::*};
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -17,6 +11,9 @@ pub fn routes(route: &mut Router) {
     route.post("/logout", session::destroy);
     route.get("/atlas", session::home);
     route.get("/guide", guide::show);
+    route
+        .post("/blueprints", blueprints::store)
+        .middleware(Throttle::per_minute(20));
     route.get("/games", games::index);
     route.post("/games", games::store).middleware(Throttle::per_minute(20));
     route

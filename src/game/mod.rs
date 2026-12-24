@@ -45,6 +45,16 @@ impl Actor {
         self.journal.push_front(text.into());
         self.journal.truncate(60);
     }
+    // Persistence also contains timers and map memory. Keep the wire format explicit.
+    fn sheet(&self) -> Value {
+        json!({
+            "name": self.name, "class": self.class, "at": self.at, "region": self.region,
+            "journey": self.journey, "hp": self.hp, "supplies": self.supplies,
+            "xp": self.xp, "reputation": self.reputation, "infected": self.infected,
+            "party": self.party, "follow": self.follow, "resting": self.resting,
+            "journal": self.journal
+        })
+    }
     fn level(&self) -> u16 {
         1 + (self.xp / 10).min(9)
     }
@@ -199,7 +209,7 @@ impl World {
         });
         let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
         Ok(json!({
-            "chapter":self.choices(id,bp),"actor": a, "level": a.level(), "others": others, "cells": cells,
+            "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level(), "others": others, "cells": cells,
             "sight": sight, "routes": routes, "combat": combat, "time": self.time,
             "weather": bp.settings.weather, "quest": bp.objective, "completed": self.completed,
             "paused": self.paused, "theme": bp.theme, "pvp": bp.settings.pvp,

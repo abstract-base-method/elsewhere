@@ -25,20 +25,24 @@ struct Save {
 }
 
 pub async fn show(user: Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Json<Value>> {
-    let g = Game::lock(id, user.id).await?;
+    let g = Game::read(id, &user).await?;
     if !g.manages(&user) {
         return Err(laravel::abort(404));
     }
-    let members =
-        db::query!("SELECT player,name,status,answer FROM seats JOIN users ON users.id=player WHERE game={id}")
-            .select_as::<Member>()
-            .await?;
+    let owner = g.admin(&user);
+    let members = db::query!(
+        "SELECT player,name,status,CASE WHEN {owner} THEN answer ELSE '' END AS answer
+         FROM seats JOIN users ON users.id=player WHERE game={id}"
+    )
+    .select_as::<Member>()
+    .await?;
     let saves = db::query!("SELECT id,created_at::text AS stamp FROM saves WHERE game={id} ORDER BY id DESC")
         .select_as::<Save>()
         .await?;
     Ok(Json(json!({
-    "owner":g.admin(&user),"members":members,"saves":saves,"paused":g.world.paused,
-    "link":g.link,"visibility":g.visibility,"blueprint":g.blueprint,"title":g.title
+        "owner": owner, "members": members, "saves": saves, "paused": g.world.paused,
+        "link": owner.then_some(g.link), "visibility": g.visibility,
+        "blueprint": g.blueprint, "title": g.title
     })))
 }
 #[derive(Deserialize, Debug)]
@@ -86,7 +90,7 @@ pub async fn update(
     let uid = user.id;
     let change: Change = decode(input.change)?;
     db::transaction(async |_| {
-        let mut g = Game::lock(id, uid).await?;
+        let mut g = Game::lock(id, &user).await?;
         if !g.manages(&user) {
             return Err(laravel::abort(404));
         }

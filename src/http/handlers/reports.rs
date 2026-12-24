@@ -29,7 +29,7 @@ pub async fn store(
 ) -> laravel::Result<Json<bool>> {
     let reporter = user.id;
     db::transaction(async |_| {
-        let g = Game::lock(game, reporter).await?;
+        let g = Game::lock(game, &user).await?;
         if !g.allows() || !g.world.actors.contains_key(&reporter) {
             return Err(laravel::abort(404));
         }
