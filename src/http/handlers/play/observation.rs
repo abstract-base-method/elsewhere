@@ -54,7 +54,11 @@ pub(super) async fn view(id: u64, user: &User) -> laravel::Result<Json<Value>> {
             return Ok(view);
         }
     }
-    // A writer won each read race. Signal the client to retry instead of
-    // opening a new database query for every waiter on the stale revision.
-    Err(laravel::abort_with(409, "World advanced. Refresh your view."))
+    // If every shared read lost a race to a writer, fetch the seat, current
+    // account generation and world together in one PostgreSQL snapshot.
+    let game = Game::read(id, user).await?;
+    if !game.allows() {
+        return Err(laravel::abort(404));
+    }
+    frame(&game, user, now())
 }

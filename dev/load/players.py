@@ -8,6 +8,7 @@ import re
 import secrets
 import subprocess
 import time
+from contextlib import contextmanager
 from urllib.parse import urlparse
 
 import aiohttp
@@ -18,6 +19,21 @@ from psycopg.types.json import Jsonb
 APP = 'http://127.0.0.1:18100'
 SOCKET = 'ws://127.0.0.1:18101'
 NOW = time.perf_counter
+
+
+@contextmanager
+def trial_database(parser):
+    """Check both the supplied URL and the connection resolved by libpq before writing."""
+    url = os.environ.get('DATABASE_URL', '')
+    parsed = urlparse(url)
+    if parsed.hostname not in ('localhost', '127.0.0.1') or not parsed.path.startswith('/elsewhere_load_'):
+        parser.error('Use a dedicated local elsewhere_load_ database')
+    with psycopg.connect(url) as connection:
+        if (connection.info.host not in ('localhost', '127.0.0.1')
+                or connection.info.hostaddr not in ('127.0.0.1', '::1')
+                or not connection.info.dbname.startswith('elsewhere_load_')):
+            parser.error('Use a dedicated local elsewhere_load_ database')
+        yield connection
 
 
 def distribution(samples):
@@ -179,7 +195,7 @@ async def check_presets(host):
     print('Editor worlds validated', len(worlds), flush=True)
 
 
-async def run(db, count, regions, rounds, active, reconnect, presets):
+async def run(db, count, regions, rounds, active, reconnect, presets, seconds=None):
     tag = secrets.token_hex(6)
     password = secrets.token_hex(24)
     hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=4)).decode()
@@ -227,15 +243,19 @@ async def run(db, count, regions, rounds, active, reconnect, presets):
             p.body_bytes = 0
         durations = []
         start = NOW()
-        for tick in range(rounds):
+        tick = 0
+        while True:
             begin = NOW()
             results = await asyncio.gather(*(p.step(99 if tick%2==0 else 98, i%regions) for i,p in enumerate(players)),return_exceptions=True)
             errors=[r for r in results if isinstance(r,Exception)]
             if errors:
                 raise RuntimeError(f'{len(errors)} failed in round {tick+1}: {errors[0]}')
             durations.extend(results)
-            print('Round', tick+1, distribution(results), flush=True)
+            tick += 1
+            print('Round', tick, distribution(results), flush=True)
             await asyncio.sleep(max(.2,1-(NOW()-begin)))
+            if (seconds is None and tick >= rounds) or (seconds is not None and NOW() - start >= seconds):
+                break
         elapsed = NOW()-start
         # Allow movement invalidations to drain before timing the notice.
         async with asyncio.timeout(60):
@@ -246,6 +266,7 @@ async def run(db, count, regions, rounds, active, reconnect, presets):
             p.reconcile = False
         await asyncio.gather(*(p.refresh_task for p in players if p.refresh_task))
         refreshes = [r for p in players for r in p.refreshes]
+        invalidations = sum(p.notifications for p in players)
         reconnect_seconds = None
         if reconnect:
             reconnect_start = NOW()
@@ -261,13 +282,13 @@ async def run(db, count, regions, rounds, active, reconnect, presets):
         receipts=db.execute('SELECT count(*) FROM receipts WHERE game=%s',(game,)).fetchone()[0]
         if receipts != len(durations)+1:
             raise RuntimeError('Receipt mismatch')
-        print(json.dumps(dict(players=connected, regions=regions, rounds=rounds, moves=len(durations),
+        print(json.dumps(dict(players=connected, regions=regions, rounds=tick, moves=len(durations),
                               elapsed_seconds=round(elapsed,2), moves_per_second=round(len(durations)/elapsed,2),
                               step=distribution(durations), broadcast=distribution([s for s,_ in signals]),
                               confirmed_view=distribution([v for _,v in signals]), verified_receipts=receipts,
                               verified_notices=len(signals), refreshes=len(refreshes),
                               refresh=distribution(refreshes) if refreshes else None,
-                              reconnect_seconds=reconnect_seconds,
+                              movement_notifications=invalidations, reconnect_seconds=reconnect_seconds,
                               mean_step_and_refresh_bytes=sum(p.body_bytes for p in players)//len(durations))), flush=True)
     finally:
         await asyncio.gather(*(p.close() for p in players),return_exceptions=True)
@@ -277,16 +298,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--players', type=int, default=500)
     parser.add_argument('--regions', type=int, choices=range(1,9), default=1)
-    parser.add_argument('--rounds', type=int, default=10)
+    length = parser.add_mutually_exclusive_group()
+    length.add_argument('--rounds', type=int, default=10)
+    length.add_argument('--seconds', type=int, help='Run full waves for at least this many seconds')
     parser.add_argument('--refresh', action='store_true', help='Coalesce live HTTP reads like the browser')
     parser.add_argument('--reconnect', action='store_true', help='Resubscribe the entire group before the notice')
     parser.add_argument('--check-presets', action='store_true', help='Round-trip editor presets before play')
     args = parser.parse_args()
-    url = os.environ['DATABASE_URL']
-    parsed = urlparse(url)
-    if parsed.hostname not in ('localhost','127.0.0.1') or not parsed.path.startswith('/elsewhere_load_'):
-        parser.error('Use a dedicated local elsewhere_load_ database')
-    if not 1 <= args.players <= 2000 or args.rounds < 1:
+    if not 1 <= args.players <= 2000 or args.rounds < 1 or (args.seconds is not None and args.seconds < 1):
         parser.error('Choose a valid local trial size')
-    with psycopg.connect(url) as connection:
-        asyncio.run(run(connection, args.players,args.regions,args.rounds,args.refresh,args.reconnect,args.check_presets))
+    with trial_database(parser) as connection:
+        asyncio.run(run(connection, args.players, args.regions, args.rounds, args.refresh,
+                        args.reconnect, args.check_presets, args.seconds))
