@@ -1,3 +1,4 @@
+import { useArt } from './Art';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
@@ -100,6 +101,7 @@ const moves = { ArrowLeft: -1, ArrowUp: -width, ArrowDown: width, ArrowRight: 1,
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function Play({ game, user }: { game: number; user: Viewer }) {
     const base = '/games/' + game;
+    const { pack } = useArt(game);
     const [frame, setFrame] = useState<Frame>(),
         [error, fail] = useState(''),
         [status, connect] = useState('Connecting'),
@@ -303,6 +305,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         {view.paused && <b>Paused</b>}
                     </div>
                     <Grid
+                        art={pack.active}
                         theme={view.theme}
                         cells={view.cells}
                         sight={view.sight}

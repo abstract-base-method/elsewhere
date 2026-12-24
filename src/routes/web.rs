@@ -1,3 +1,4 @@
+use crate::http::handlers::art;
 use crate::http::handlers::games;
 use crate::http::handlers::{controls, play};
 use crate::http::handlers::{session, welcome};
@@ -29,5 +30,9 @@ pub fn routes(route: &mut Router) {
     route
         .post("/admin", controls::admin)
         .middleware(Throttle::per_minute(40));
+    route.get("/games/{id}/art", art::index);
+    route
+        .post("/games/{id}/art", art::store)
+        .middleware(Throttle::per_minute(10));
     route.fallback(async || laravel::abort(404));
 }

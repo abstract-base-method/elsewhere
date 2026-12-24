@@ -307,3 +307,52 @@
         max-width: 100%;
     }
 }
+.figure {
+    position: absolute;
+    width: 100%;
+    height: 119%;
+    bottom: 8%;
+    pointer-events: none;
+    z-index: 1;
+    filter: drop-shadow(1px 5px 3px #0008);
+}
+i.figure {
+    background-image: url(/miniatures.webp);
+    background-size: 400% 300%;
+}
+.biome0 .Wall {
+    background: var(--ground);
+    box-shadow: none;
+    transform: none;
+}
+.token .figure {
+    height: 140%;
+    width: 112%;
+    bottom: 5%;
+    filter: drop-shadow(0 0 3px #ffc55d) drop-shadow(0 6px 6px #151b14);
+}
+.token.friend .figure {
+    filter: drop-shadow(0 0 6px #62dbff);
+}
+.token.friend:has(+ .token) {
+    margin-left: 1.8%;
+}
+.biome0 .Camp .figure,
+.biome0 .Beacon .figure {
+    animation: glow 2.5s ease infinite alternate;
+}
+@keyframes glow {
+    from {
+        filter: drop-shadow(0 0 4px #ffac3b);
+    }
+    to {
+        filter: drop-shadow(0 0 18px #ffa34b);
+    }
+}
+summary {
+    cursor: pointer;
+    color: var(--gold);
+}
+details[open] summary {
+    margin-bottom: 1rem;
+}

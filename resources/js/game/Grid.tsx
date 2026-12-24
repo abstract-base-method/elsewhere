@@ -25,7 +25,31 @@ const icons = {
     Wall: null,
     Water: null,
 };
+import type { Art } from './Art';
+const figures = [
+    'Wall',
+    'Grove',
+    'Camp',
+    'Gate',
+    'Guard',
+    'Cache',
+    'Guide',
+    'Beacon',
+    'Ruin',
+    'Exit',
+    'Hero',
+    'Friend',
+];
+function sprite(index: number) {
+    return (
+        <i
+            className="figure"
+            style={{ backgroundPosition: ((index % 4) * 100) / 3 + '% ' + Math.floor(index / 4) * 50 + '%' }}
+        />
+    );
+}
 interface GridProps {
+    art?: Art[];
     theme: number;
     cells: (Tile | null)[];
     sight?: boolean[];
@@ -36,7 +60,11 @@ interface GridProps {
     hover?: (i: number) => void;
 }
 const position = (i: number) => ({ left: (i % width) * 6.25 + '%', top: (Math.floor(i / width) * 100) / 12 + '%' });
-export function Grid({ theme, cells, sight, at, others = [], marked = [], select, hover }: GridProps) {
+export function Grid({ art = [], theme, cells, sight, at, others = [], marked = [], select, hover }: GridProps) {
+    const custom = (slot: string) => {
+        const item = art.find((v) => v.slot === slot);
+        return item ? <img className="figure" alt="" src={'data:image/png;base64,' + item.pixels} /> : null;
+    };
     return (
         <div className={'board biome' + theme} onMouseLeave={() => hover?.(-1)}>
             {cells.map((tile, i) => {
@@ -56,18 +84,22 @@ export function Grid({ theme, cells, sight, at, others = [], marked = [], select
                         onMouseEnter={() => hover?.(i)}
                         onClick={() => select(i)}
                     >
-                        {Icon && <Icon />}
+                        {tile &&
+                            (custom(tile) ??
+                                (theme === 0 && figures.includes(tile)
+                                    ? sprite(figures.indexOf(tile))
+                                    : Icon && <Icon />))}
                     </button>
                 );
             })}
             {others.map((i, n) => (
                 <span key={n} className="token friend" style={position(i)}>
-                    <UserRound />
+                    {custom('Friend') ?? (theme === 0 ? sprite(11) : <UserRound />)}
                 </span>
             ))}
             {at !== undefined && (
                 <span className="token" style={position(at)}>
-                    <UserRound />
+                    {custom('Hero') ?? (theme === 0 ? sprite(10) : <UserRound />)}
                 </span>
             )}
         </div>
