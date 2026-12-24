@@ -106,3 +106,15 @@ Add an active ability, choose its skill and set its power and supply cost. Restr
 Create another region for an interior, settlement or wilderness area. Paint an exit where travelers should enter, then choose a camp or exit on the destination map. Lock custom exits on generated maps. In `Encounters`, add a passage, give it a name and select both landmarks.
 
 A passage works in both directions. Each entrance can reach several regions, with one route per destination region. Adding the first passage restricts travel throughout the world to your chosen routes. Check that every required region is reachable. Removing all passages restores open travel from camps and exits.
+
+## Mix selected sections
+
+Open `Mix` and choose a preset or an exported world file up to 150 KB. A source preset uses your current seed. Select the sections you want, then choose `Check compatibility`. The server checks the source and the proposed combination against the same rules used for publication. If chapters need missing regions or beacons, include the matching maps or change your selection.
+
+Review the summary before applying. Maps replace all regions, including their locked cells, and the seed. Classes, starting identities and advancement move together. Cache items can move separately. Selecting core mechanics leaves separately listed settings alone. The title stays the same. Choose `Undo import` on the Mix screen to restore the previous draft immediately after applying.
+
+## Find and tag artwork
+
+In `Artwork & packs`, choose a destination slot. Search `Built-in miniatures` by name, slot or tag. Try `stone` or `character ally`. Choose an icon, give the copy a tag and check the destination before publishing.
+
+To change a tag later, search published versions by slot or tag. Open a version, edit its tag and republish. This creates another version under the same storage quota. You can still choose an earlier version to restore its artwork. Exporting the active pack includes published copies of built-in miniatures.

@@ -29,3 +29,15 @@ Where enabled, send letters to visible characters and party members. Delivery ta
 ## Finish together
 
 If enabled, gather your entire party at the same camp. Each player needs an active task or rest and one spare supply. Choose `Vote to finish with party` under `World`. You can withdraw before the last vote. Unanimous agreement spends one supply per player and finishes your work immediately. The clock and other parties' timers stay where they are.
+
+## Act from the journal
+
+Start a line with a slash to request a single action. Open `Journal commands` for examples. A failed command stays out of chat.
+
+- Move one tile with `/north`, `/east`, `/south` or `/west`.
+- Inspect a visible tile with `/inspect 3,7`. Count columns from the left and rows from the top, starting at one. Use `/interact east`, `/interact here` or `/interact cache` for a nearby target.
+- At camp or an exit with a route to the destination, use `/travel 2` for the second destination or type its full name after `/travel`.
+- Use `/party create`, `/party join Ash Green`, `/follow`, `/unfollow` or `/party leave`. Leaving as leader disbands the group.
+- Use `/strike`, `/defend` or `/flee` on your turn. Use `/revive Ash Green` beside a downed traveler. At camp, try `/train insight`.
+
+Use the exact name of a nearby traveler. If two nearby characters share a name, choose one through the party controls. With AI enabled, describe one action and review the proposed command. Only a recognized command can be confirmed, and the server checks it as usual.

@@ -1,3 +1,4 @@
+import { BuiltinGallery } from './BuiltinGallery';
 import { SpriteDraft } from './Drafts';
 import { useEffect, useState } from 'react';
 import { request } from '../connection';
@@ -18,6 +19,7 @@ export function ArtLibrary({ id, admin }: { id: number; admin: boolean }) {
         [tag, label] = useState(''),
         [status, note] = useState(''),
         [shared, share] = useState(false);
+    const [filter, search] = useState('');
     async function save(items: unknown) {
         try {
             await request('/games/' + id + '/art', { pack: items, shared });
@@ -96,6 +98,7 @@ export function ArtLibrary({ id, admin }: { id: number; admin: boolean }) {
                         />
                     </label>
                 </div>
+                <BuiltinGallery shared={shared} slot={slot} save={save} />
                 <SpriteDraft
                     key={slot}
                     game={id}
@@ -104,18 +107,56 @@ export function ArtLibrary({ id, admin }: { id: number; admin: boolean }) {
                     save={(pixels) => save([{ slot, tag: tag || slot, pixels }])}
                 />
                 <p role="status">{status}</p>
-                <div className="bar">
+                {pack.versions.length > 0 && (
+                    <label>
+                        Search published versions
+                        <input
+                            type="search"
+                            value={filter}
+                            onChange={(e) => search(e.target.value)}
+                            placeholder="Tag or slot"
+                        />
+                    </label>
+                )}
+                <div className="fields">
                     {pack.versions
-                        .filter((v) => v.tag.includes(tag))
+                        .filter((v) => [v.tag, v.slot].join(' ').toLowerCase().includes(filter.trim().toLowerCase()))
                         .map((v) => (
-                            <button key={v.id} onClick={() => void save([v])}>
-                                <img width="48" src={'data:image/png;base64,' + v.pixels} alt={v.tag} />
-                                {v.shared ? 'Shared' : 'Local'} · {v.slot} #{v.id} · Republish
-                            </button>
+                            <Version key={v.id} art={v} shared={shared} save={save} />
                         ))}
                 </div>
                 <button className="outline" disabled={!pack.active.length} onClick={download}>
                     Export active custom art
+                </button>
+            </div>
+        </details>
+    );
+}
+
+function Version({ art, shared, save }: { art: Art; shared: boolean; save: (items: unknown) => Promise<void> }) {
+    const [tag, label] = useState(art.tag);
+    const [busy, wait] = useState(false);
+    async function publish() {
+        wait(true);
+        try {
+            await save([{ slot: art.slot, tag: tag.trim(), pixels: art.pixels }]);
+        } finally {
+            wait(false);
+        }
+    }
+    return (
+        <details>
+            <summary>
+                <img width="48" src={'data:image/png;base64,' + art.pixels} alt={art.tag} />
+                {art.tag} · {art.slot} #{art.id} · {art.shared ? 'Shared' : 'Local'}
+            </summary>
+            <div className="stack">
+                <label>
+                    Tag for new version
+                    <input value={tag} maxLength={60} onChange={(e) => label(e.target.value)} />
+                </label>
+                <button type="button" disabled={busy || !tag.trim()} onClick={() => void publish()}>
+                    Republish {shared ? 'server-wide' : 'in this world'}
                 </button>
             </div>
         </details>
