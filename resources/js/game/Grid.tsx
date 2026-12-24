@@ -53,6 +53,9 @@ interface GridProps {
     theme: number;
     cells: (Tile | null)[];
     sight?: boolean[];
+    heights?: number[];
+    weather?: string;
+    night?: boolean;
     at?: number;
     others?: number[];
     marked?: number[];
@@ -60,21 +63,56 @@ interface GridProps {
     hover?: (i: number) => void;
 }
 const position = (i: number) => ({ left: (i % width) * 6.25 + '%', top: (Math.floor(i / width) * 100) / 12 + '%' });
-export function Grid({ art = [], theme, cells, sight, at, others = [], marked = [], select, hover }: GridProps) {
+export function Grid({
+    heights = [],
+    weather,
+    night,
+    art = [],
+    theme,
+    cells,
+    sight,
+    at,
+    others = [],
+    marked = [],
+    select,
+    hover,
+}: GridProps) {
     const custom = (slot: string) => {
         const item = art.find((v) => v.slot === slot);
         return item ? <img className="figure" alt="" src={'data:image/png;base64,' + item.pixels} /> : null;
     };
     return (
-        <div className={'board biome' + theme} onMouseLeave={() => hover?.(-1)}>
+        <div
+            className={'board biome' + theme}
+            data-weather={weather}
+            data-night={night}
+            onMouseLeave={() => hover?.(-1)}
+        >
             {cells.map((tile, i) => {
                 const Icon = tile && icons[tile];
                 return (
                     <button
                         type="button"
                         key={i}
+                        data-height={heights[i] || undefined}
+                        style={
+                            heights[i]
+                                ? {
+                                      boxShadow: 'inset 0 -' + heights[i] * 2 + 'px 0 #0006',
+                                      backgroundImage: 'linear-gradient(#f5dba1' + heights[i] * 10 + ', transparent)',
+                                  }
+                                : undefined
+                        }
                         aria-label={(tile ?? 'Unknown') + ' ' + i}
-                        title={(tile ?? 'Unseen') + ' · ' + ((i % 16) + 1) + ', ' + (Math.floor(i / 16) + 1)}
+                        title={
+                            (tile ?? 'Unseen') +
+                            ' · ' +
+                            ((i % 16) + 1) +
+                            ', ' +
+                            (Math.floor(i / 16) + 1) +
+                            ' · Height ' +
+                            (heights[i] ?? 0)
+                        }
                         className={[
                             'square',
                             tile ?? 'dark',
@@ -92,7 +130,7 @@ export function Grid({ art = [], theme, cells, sight, at, others = [], marked = 
                     </button>
                 );
             })}
-            {others.map((i, n) => (
+            {[...new Set(others)].map((i, n) => (
                 <span key={n} className="token friend" style={position(i)}>
                     {custom('Friend') ?? (theme === 0 ? sprite(11) : <UserRound />)}
                 </span>

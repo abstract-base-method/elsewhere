@@ -400,3 +400,41 @@ details[open] summary {
     background: var(--gold);
     box-shadow: 0 0 0 4px #ecd09947;
 }
+.square[data-height]::after {
+    content: attr(data-height);
+    position: absolute;
+    right: 6%;
+    top: 2%;
+    font-size: clamp(8px, 1vw, 13px);
+    color: #fbe9bd;
+    text-shadow: 0 1px 3px black;
+}
+.board[data-night='true'] {
+    box-shadow: inset 0 0 6rem #141349b8;
+    filter: saturate(0.75) brightness(0.84);
+}
+.board:is([data-weather='Rain'], [data-weather='Fog'])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 70% 20%, #d9eee859, transparent 65%), linear-gradient(50deg, #d9eee83d, transparent);
+    background-size: 160% 160%;
+    animation: drifting 8s ease-in-out infinite alternate;
+}
+.board[data-weather='Rain']::after {
+    background: repeating-linear-gradient(110deg, transparent 0 12px, #a7dbf430 12px 13px, transparent 13px 25px) 0 0 /
+        80px 120px;
+    animation: drifting 0.7s linear infinite;
+}
+@keyframes drifting {
+    to {
+        background-position: -80px 120px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .board:is([data-weather='Rain'], [data-weather='Fog'])::after {
+        animation: none;
+    }
+}
