@@ -23,6 +23,8 @@ pub enum Action {
     Leave,
     Resolve { choice: usize },
     Train { skill: Skill },
+    Learn { talent: usize },
+    Consume { slot: usize },
 }
 #[derive(Deserialize, Debug)]
 pub enum Channel {
@@ -84,6 +86,13 @@ impl World {
             Action::Tactic { order } => self.tactic(id, order, bp, now)?,
             Action::Resolve { choice } => self.resolve(id, bp, choice)?,
             Action::Train { skill } => self.practice(id, skill, bp)?,
+            Action::Learn { talent } => {
+                if map.tiles[pos] != Tile::Camp {
+                    return Err("Learn at camp.");
+                }
+                a.unlock(talent, bp)?;
+            }
+            Action::Consume { slot } => a.consume(slot, bp)?,
             Action::Move { to } => {
                 if !adjacent(pos, to) || map.tiles[to].solid() {
                     return Err("That step is blocked.");
@@ -156,6 +165,7 @@ impl World {
                     Tile::Cache => {
                         a.supplies = a.supplies.saturating_add(2);
                         a.note("Found two supplies.");
+                        a.loot(bp);
                         Trigger::Discover
                     }
                     Tile::Guide => {
@@ -166,8 +176,7 @@ impl World {
                         return Ok(());
                     }
                     Tile::Gate => {
-                        let (pass, summary) = s.test(a.level() + a.journey.skills[1].min(5));
-                        a.note(summary);
+                        let pass = a.test_skill(Skill::Finesse, 0, bp);
                         a.ready = now + 1000;
                         if !pass {
                             a.note("The lock resists. A sentry responds!");
@@ -320,7 +329,9 @@ impl World {
                         return Err("Cannot revive.");
                     }
                     self.actors.get_mut(&id).unwrap().supplies -= 1;
-                    self.actors.get_mut(&target).unwrap().hp = 8;
+                    let ally = self.actors.get_mut(&target).unwrap();
+                    ally.hp = 8;
+                    ally.build.fallen = false;
                 }
             }
             Action::Strike | Action::Defend | Action::Flee => {
@@ -337,8 +348,7 @@ impl World {
                     a.supplies = a.supplies.saturating_sub(1);
                 } else {
                     if matches!(action, Action::Strike) {
-                        let (pass, summary) = s.test(a.level() + a.journey.skills[0].min(5));
-                        a.note(summary);
+                        let pass = a.test_skill(Skill::Force, 0, bp);
                         let damage = if pass { 6 } else { 2 };
                         f.enemy_hp = f.enemy_hp.saturating_sub(damage);
                         a.note(format!("You dealt {damage} damage."));
@@ -353,7 +363,7 @@ impl World {
                         }
                         for uid in won.queue {
                             let b = self.actors.get_mut(&uid).unwrap();
-                            b.earn(10, s);
+                            b.earn(bp.roster.victory_xp, s);
                             b.note("Victory!");
                             self.trigger(uid, bp, Trigger::Defeat);
                         }

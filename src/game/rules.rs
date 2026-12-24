@@ -83,6 +83,7 @@ pub enum Death {
     Revive,
     Permanent,
     Respawn,
+    Transform,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]

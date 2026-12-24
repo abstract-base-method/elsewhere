@@ -113,17 +113,14 @@ impl World {
         if a.supplies < u16::from(resolution.cost) {
             return Err("More supplies are required.");
         }
-        let skill = resolution.method as usize;
-        let bonus = a.level() + a.journey.skills[skill].min(5) + u16::from(a.journey.clues.contains(&area)) * 2;
-        let (success, summary) = bp.settings.test(bonus);
-        a.note(summary);
+        let bonus = u16::from(a.journey.clues.contains(&area)) * 2;
         a.ready += 850;
-        if !success {
+        if !a.test_skill(resolution.method, bonus, bp) {
             a.note("Your attempt failed. Try another approach.");
             return Ok(());
         }
         a.supplies -= u16::from(resolution.cost);
-        a.earn(12, &bp.settings);
+        a.earn(bp.roster.chapter_xp, &bp.settings);
         let faction = chapter.faction.clone();
         let old = *a.journey.standing.get(&faction).unwrap_or(&0);
         a.journey
@@ -149,9 +146,9 @@ impl World {
     pub(super) fn practice(&mut self, id: Id, skill: Skill, bp: &Blueprint) -> Outcome {
         let a = self.actors.get_mut(&id).unwrap();
         if !bp.settings.progression || a.supplies < 1 || self.regions[a.region].tiles[a.at] != Tile::Camp {
-            return Err("Train at camp using one supply.");
+            return Err("Training requires camp, progression and enough supplies.");
         }
-        if a.journey.skills[skill as usize] >= 5 {
+        if a.journey.skills[skill as usize] >= bp.roster.skill_cap {
             return Err("Skill mastered.");
         }
         a.journey.skills[skill as usize] += 1;

@@ -1,4 +1,8 @@
 mod actions;
+mod build;
+mod roster;
+pub use build::*;
+pub use roster::*;
 mod audience;
 mod chapters;
 mod discovery;
@@ -29,6 +33,8 @@ fn optional_text<'de, D: serde::Deserializer<'de>>(input: D) -> Result<String, D
 pub struct Actor {
     #[serde(default)]
     pub stance: Stance,
+    #[serde(default)]
+    pub build: Build,
     pub name: String,
     pub class: String,
     #[serde(default)]
@@ -60,15 +66,12 @@ impl Actor {
     // Persistence also contains timers and map memory. Keep the wire format explicit.
     fn sheet(&self) -> Value {
         json!({
-            "stance":self.stance, "name": self.name, "class": self.class, "at": self.at, "region": self.region,
+            "build":self.build,"stance":self.stance, "name": self.name, "class": self.class, "at": self.at, "region": self.region,
             "journey": self.journey, "hp": self.hp, "supplies": self.supplies,
             "xp": self.xp, "reputation": self.reputation, "infected": self.infected,
             "party": self.party, "follow": self.follow, "resting": self.resting,
             "journal": self.journal
         })
-    }
-    fn level(&self) -> u16 {
-        1 + (self.xp / 10).min(9)
     }
     fn heal(&mut self, amount: u16) {
         self.hp = (self.hp + amount).min(20)
@@ -92,6 +95,8 @@ struct Fight {
 }
 #[derive(Clone, Serialize, Deserialize, laravel::db::Json)]
 pub struct World {
+    #[serde(default)]
+    pub roster: Roster,
     pub regions: Vec<Region>,
     pub actors: BTreeMap<Id, Actor>,
     fights: Vec<Fight>,
@@ -110,6 +115,7 @@ impl World {
         regions[0].discover(bp.seed);
         Self {
             regions,
+            roster: Roster::default(),
             actors: BTreeMap::new(),
             fights: vec![],
             schedule: vec![],
@@ -124,20 +130,32 @@ impl World {
         self.fights.iter().position(|f| f.queue.contains(&id))
     }
     pub fn enter(&mut self, id: Id, name: &str, class: usize, bp: &Blueprint, now: u64) -> Outcome {
+        self.enter_with_profile(id, name, class, None, bp, now)
+    }
+
+    pub fn enter_with_profile(
+        &mut self,
+        id: Id,
+        name: &str,
+        class: usize,
+        profile: Option<Profile>,
+        bp: &Blueprint,
+        now: u64,
+    ) -> Outcome {
         if self.actors.contains_key(&id) {
             return Ok(());
         }
-        let class = bp
-            .classes
-            .get(if bp.settings.customize { class } else { 0 })
-            .ok_or("Choose a class.")?;
-        if name.trim().is_empty() || name.len() > 48 {
-            return Err("Choose a shorter character name.");
-        }
+        let Hero { name, class, origin } =
+            bp.roster
+                .choose(name, class, profile, self.roster.assignments.get(&id).copied(), bp)?;
         let mut actor = Actor {
             stance: Stance::default(),
-            name: name.trim().into(),
-            class: class.clone(),
+            name,
+            class,
+            build: Build {
+                origin,
+                ..Build::default()
+            },
             journey: Journey::default(),
             region: 0,
             at: START,
@@ -221,7 +239,7 @@ impl World {
             .actors
             .iter()
             .filter(|(uid, b)| **uid != id && a.region == b.region && sight[b.at] && self.discern(id,**uid,now) && self.present(**uid, now, bp))
-            .map(|(uid, b)| json!({"id":uid,"at":b.at,"name":b.name,"party":b.party,"hp":b.hp,"cover":b.stance.delegate==Some(id) && !b.online(now) && self.fight(*uid).is_some_and(|n|self.fights[n].queue.front()==Some(uid))}))
+            .map(|(uid, b)| json!({"primary":self.owner_of(*uid)==*uid,"id":uid,"at":b.at,"name":b.name,"party":b.party,"hp":b.hp,"cover":b.stance.delegate==Some(id) && !b.online(now) && self.fight(*uid).is_some_and(|n|self.fights[n].queue.front()==Some(uid))}))
             .collect();
         let combat = self.fight(id).map(|n| {
             let f = &self.fights[n];
@@ -232,7 +250,7 @@ impl World {
         });
         let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();
         Ok(json!({
-            "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level(), "others": others, "cells": cells,
+            "chapter":self.choices(id,bp),"actor": a.sheet(), "level": a.level_with(bp), "others": others, "cells": cells,
             "tactics":bp.settings.tactics.player_controls(),"heights":sight.iter().enumerate().map(|(i,seen)|if *seen {map.height(i)} else {0}).collect::<Vec<_>>(),
             "sight": sight, "routes": routes, "visited": a.memory.keys().collect::<Vec<_>>(), "combat": combat, "time": self.time,
             "weather": bp.settings.weather, "quest": bp.objective, "completed": self.completed,
@@ -253,13 +271,7 @@ impl World {
             }
             a.follow = None;
             a.resting = None;
-            if matches!(bp.settings.death, Death::Respawn) {
-                a.hp = 20;
-                a.at = START;
-                a.infected = false;
-                a.supplies /= 2;
-                a.note("You woke at camp with half your supplies.");
-            }
+            a.fall(bp);
         }
         self.fights.retain(|f| !f.queue.is_empty());
     }

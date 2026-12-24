@@ -33,6 +33,8 @@ pub struct Blueprint {
     #[serde(default, deserialize_with = "super::optional_text")]
     pub objective: String,
     pub classes: Vec<String>,
+    #[serde(default)]
+    pub roster: super::RosterRules,
 }
 
 pub fn distance(a: usize, b: usize) -> usize {
@@ -64,6 +66,7 @@ impl Region {
 }
 impl Blueprint {
     pub fn validate(&self) -> Outcome {
+        self.roster.validate(&self.classes)?;
         let s = &self.settings;
         if self.chapters.len() > self.regions.len() {
             return Err("A chapter needs its own region.");

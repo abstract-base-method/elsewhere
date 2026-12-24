@@ -1,3 +1,4 @@
+import { CharacterEditor } from './CharacterEditor';
 import { Chapters } from './Chapters';
 import { Prompt } from './Story';
 import { useState, type FormEvent } from 'react';
@@ -86,13 +87,14 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                 </button>
             </div>
             <div className="bar">
-                {['Setting', 'Map', 'Chapters', 'Mechanics', 'Rules', 'Publish'].map((tab) => (
+                {['Setting', 'Map', 'Chapters', 'Characters', 'Mechanics', 'Rules', 'Publish'].map((tab) => (
                     <button key={tab} className={page === tab ? 'selected' : ''} onClick={() => show(tab)}>
                         {tab}
                     </button>
                 ))}
             </div>
             {error && <p role="alert">{error}</p>}
+            {page === 'Characters' && <CharacterEditor bp={bp} change={change} />}
             {page === 'Setting' && (
                 <>
                     <div className="cards">
@@ -150,7 +152,27 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                             Character classes, comma separated
                             <input
                                 value={bp.classes.join(',')}
-                                onChange={(e) => change({ classes: e.target.value.split(',') })}
+                                onChange={(e) => {
+                                    const classes = e.target.value.split(',');
+                                    const roster = bp.roster;
+                                    if (!roster || roster.classless) change({ classes });
+                                    else
+                                        change({
+                                            classes,
+                                            roster: {
+                                                ...roster,
+                                                presets: roster.presets.map((h) => ({
+                                                    ...h,
+                                                    class: classes[bp.classes.indexOf(h.class)] ?? classes[0],
+                                                })),
+                                                talents: roster.talents.map((t) => ({
+                                                    ...t,
+                                                    class:
+                                                        t.class !== null && t.class >= classes.length ? null : t.class,
+                                                })),
+                                            },
+                                        });
+                                }}
                             />
                         </label>
                         {(['intro', 'objective', 'guide', 'enemy'] as const).map((key) => (
@@ -300,7 +322,7 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                         const choices: Record<string, readonly string[]> = {
                             check: checks,
                             persistence: ['Session', 'Continuous', 'Hybrid'],
-                            death: ['Revive', 'Permanent', 'Respawn'],
+                            death: ['Revive', 'Permanent', 'Respawn', 'Transform'],
                             weather: ['Clear', 'Fog', 'Rain'],
                         };
                         const update = (next: string | boolean | number) => option({ [k]: next });

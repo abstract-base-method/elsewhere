@@ -1,3 +1,5 @@
+import { CharacterEntry, Advancement, Roster } from './Roster';
+import type { CharacterAction, Build, RosterFrame } from './characters';
 import { Travel } from './Travel';
 import { ReportForm } from './Reports';
 import { skills, type Skill } from './Chapters';
@@ -24,8 +26,17 @@ import { Posture, TargetActions, type PlayerControls, type Stance, type Tactic }
 import { Grid } from './Grid';
 import { path, neighbors, width, blocks, type Tile } from './world';
 
-type Character = { cover: boolean; id: number; name: string; hp: number; at: number; party: number | null };
+type Character = {
+    primary?: boolean;
+    cover: boolean;
+    id: number;
+    name: string;
+    hp: number;
+    at: number;
+    party: number | null;
+};
 type Actor = Omit<Character, 'id'> & {
+    build: Build;
     journey: {
         inventory: string[];
         skills: number[];
@@ -69,7 +80,7 @@ type View = {
     global: boolean;
     clock: number;
 };
-type Frame = {
+type Frame = RosterFrame & {
     title: string;
     channel: string;
     epoch: number;
@@ -80,7 +91,7 @@ type Frame = {
 };
 type Action =
     | { kind: 'Tactic'; order: Tactic }
-    | { character: string; class: number }
+    | CharacterAction
     | { kind: 'Resolve'; choice: number }
     | { kind: 'Train'; skill: Skill }
     | { kind: 'Move'; to: number }
@@ -181,25 +192,28 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
     }, [frame?.channel]);
     useEffect(() => {
         if (!frame?.view) return;
-        const epoch = frame.epoch;
+        const epoch = frame.epoch,
+            focus = frame.focus;
         function leave() {
             void fetch(base + '/command', {
                 method: 'POST',
                 keepalive: true,
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
-                body: JSON.stringify({ action: { kind: 'Leave' }, nonce: crypto.randomUUID(), epoch }),
+                body: JSON.stringify({ action: { kind: 'Leave' }, nonce: crypto.randomUUID(), epoch, actor: focus }),
             }).catch(() => {});
         }
         window.addEventListener('pagehide', leave);
         return () => window.removeEventListener('pagehide', leave);
-    }, [frame?.epoch, Boolean(frame?.view), base]);
+    }, [frame?.epoch, Boolean(frame?.view), base, frame?.focus]);
     async function act(action: Action) {
         if (!frame || pending.current) return;
+        if ('company' in action) walking.current++;
         pending.current = true;
         if (!('kind' in action) || action.kind !== 'Heartbeat') fail('');
         try {
             const next = await request<Frame>(base + '/command', {
                 action,
+                actor: frame.focus,
                 epoch: frame.epoch,
                 nonce: crypto.randomUUID(),
             });
@@ -219,7 +233,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
             void act({ kind: 'Heartbeat' });
         }, 10000);
         return () => clearInterval(id);
-    }, [Boolean(actor), frame?.epoch]);
+    }, [Boolean(actor), frame?.epoch, frame?.focus]);
     async function walk(to: number, manual = false) {
         if (!view || !actor || view.combat) return;
         const travel = ++walking.current;
@@ -261,7 +275,7 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         window.addEventListener('keydown', press);
         return () => window.removeEventListener('keydown', press);
     });
-    const tabs = ['Journal', 'Party', 'Travel', 'Dice', 'Sheet', 'AI'];
+    const tabs = ['Journal', 'Party', 'Travel', 'Dice', 'Sheet', 'Roster', 'AI'];
     function speak(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         const text = (new FormData(e.currentTarget).get('say') as string).trim();
@@ -277,50 +291,19 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
         e.currentTarget.reset();
     }
     if (!frame) return <p>{error || 'Opening map…'}</p>;
-    function enter(e: FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-        const fields = new FormData(e.currentTarget);
-        void act({
-            character: (fields.get('character') as string | null) || user.name,
-            class: Number(fields.get('class') || 0),
-        });
-    }
     if (!actor || !view)
         return (
             <div className="columns">
                 <div className="stack">
                     <span className="eyebrow">New expedition</span>
                     <h1>{frame.title}</h1>
-                    <form onSubmit={enter} className="panel stack">
-                        <label>
-                            Character name
-                            <input
-                                name="character"
-                                required
-                                maxLength={48}
-                                defaultValue={user.name}
-                                disabled={!frame.customize}
-                            />
-                        </label>
-                        <label>
-                            Class
-                            <select name="class" disabled={!frame.customize}>
-                                {frame.classes.map((c, i) => (
-                                    <option value={i} key={i}>
-                                        {c}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
+                    <div className="panel stack">
+                        <CharacterEntry frame={frame} account={user.name} act={act} />
                         {error && <p role="alert">{error}</p>}
-                        <button className="primary">
-                            Enter world
-                            <ArrowRight />
-                        </button>
                         {frame.manager && <a href={'/atlas?controls=' + game}>Manage world</a>}
-                    </form>
+                    </div>
                 </div>
-                <div className="intro art art0" />
+                <div className={'intro art art' + frame.theme} />
             </div>
         );
     const nearby = [actor.at, ...neighbors(actor.at)].filter(
@@ -455,10 +438,21 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                             {c.label} · {c.method} · {c.cost} supplies
                         </button>
                     ))}
+                    {tab === 'Roster' && (
+                        <Roster
+                            frame={frame}
+                            act={act}
+                            account={user.name}
+                            actor={actor}
+                            regions={view.routes}
+                            others={view.others}
+                        />
+                    )}
                     {tab === 'Sheet' && (
                         <div className="stack">
+                            <Advancement frame={frame} act={act} build={actor.build} />
                             <h3>Skills</h3>
-                            <p>Train at camp for one supply.</p>
+                            <p>Use supplies to train at camp.</p>
                             {skills.map((skill, i) => (
                                 <div className="row" key={skill}>
                                     {skill} +{actor.journey.skills[i]}
@@ -590,12 +584,12 @@ export function Play({ game, user }: { game: number; user: Viewer }) {
                         <>
                             <button
                                 className="outline"
-                                onClick={() => void act({ kind: 'Party', leader: actor.party ? null : user.viewer })}
+                                onClick={() => void act({ kind: 'Party', leader: actor.party ? null : frame.focus })}
                             >
                                 <Users />
                                 {actor.party ? 'Leave party' : 'Form party'}
                             </button>
-                            {actor.party && actor.party !== user.viewer && (
+                            {actor.party && actor.party !== frame.focus && (
                                 <button
                                     onClick={() =>
                                         void act({ kind: 'Follow', leader: actor.follow ? null : actor.party })

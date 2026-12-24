@@ -33,7 +33,8 @@ impl World {
     pub(super) fn trigger(&mut self, id: Id, bp: &Blueprint, when: Trigger) {
         for (index, rule) in bp.rules.iter().enumerate().filter(|(_, r)| r.when == when) {
             let player = &self.actors[&id];
-            if player.level() < rule.min_level.into() || !rand::rng().random_bool(f64::from(rule.chance) / 100.) {
+            if player.level_with(bp) < rule.min_level.into() || !rand::rng().random_bool(f64::from(rule.chance) / 100.)
+            {
                 continue;
             }
             let event = Scheduled {
