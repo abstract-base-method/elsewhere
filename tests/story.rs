@@ -174,3 +174,76 @@ async fn personal_scenes_and_shared_directions_use_distinct_profiles(app: Applic
     });
     Ok(())
 }
+
+#[laravel::test]
+async fn interpretation_binds_explicit_names_and_never_executes_a_command(app: Application) -> laravel::Result<()> {
+    use app::models::Role;
+    use laravel::model::create;
+
+    let fake = ai::fake()
+        .reply::<ai::AnonymousAgent<String>>("gift Ada")
+        .reply::<ai::AnonymousAgent<String>>("gift Reed")
+        .prevent_stray_prompts();
+    let owner = create!(User {
+        name: "Scout",
+        email: "scout@example.org",
+        password: "test password",
+        role: Role::Creator
+    })
+    .await?;
+    let mut tiles = vec!["Floor"; 192];
+    tiles[98] = "Camp";
+    let resident = |name: &str, home| {
+        json!({
+            "name":name, "faction":"Guild", "routine":"Night", "home":home, "work":101,
+            "region":0, "important":false, "sight":4
+        })
+    };
+    let world = json!({"theme":0,"seed":1,"regions":[{"name":"Port","tiles":tiles}],
+        "classes":["Scout"],"rules":[],"settings":{"clock_rate":1,"living":{
+            "residents":[resident("Ada",97),resident("Reed",99)]
+        }}
+    });
+    app.post("/games")
+        .acting_as(&owner)
+        .json(json!({"title":"Speech","visibility":"Private","capacity":1,"blueprint":world}))
+        .await
+        .assert_ok();
+    let game = db::query!("SELECT id FROM games").scalar::<u64>().await?.unwrap();
+    app.post(format!("/games/{game}/command"))
+        .acting_as(&owner)
+        .json(json!({"nonce":"start-expedition-01","epoch":1,"action":{"character":"Scout","class":0}}))
+        .await
+        .assert_ok();
+    app.post("/story")
+        .acting_as(&owner)
+        .json(json!({
+            "mode":"Personal","endpoint":"https://provider.invalid/v1","model":"test","key":laravel::str::random(40)
+        }))
+        .await
+        .assert_ok();
+
+    let request = json!({"game":game,"purpose":"Interpret","prompt":"Give one supply to Ada."});
+    for expected in ["gift Ada", "unknown"] {
+        app.post("/story/prompt")
+            .acting_as(&owner)
+            .json(request.clone())
+            .await
+            .assert_ok()
+            .assert_json(json!({"text":expected}));
+    }
+    // Only entering the game issued a command. The player still needs to confirm a suggestion.
+    assert_eq!(
+        db::query!("SELECT count(*) FROM receipts WHERE game={game}")
+            .scalar::<i64>()
+            .await?,
+        Some(1)
+    );
+    let state = db::query!("SELECT world FROM games WHERE id={game}")
+        .scalar::<app::game::World>()
+        .await?
+        .unwrap();
+    assert_eq!(state.actors[&owner.id].supplies, 3);
+    fake.assert_prompted_times::<ai::AnonymousAgent<String>>(2);
+    Ok(())
+}

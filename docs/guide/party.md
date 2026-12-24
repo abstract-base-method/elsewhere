@@ -41,3 +41,14 @@ Start a line with a slash to request a single action. Open `Journal commands` fo
 - Use `/strike`, `/defend` or `/flee` on your turn. Use `/revive Ash Green` beside a downed traveler. At camp, try `/train insight`.
 
 Use the exact name of a nearby traveler. If two nearby characters share a name, choose one through the party controls. With AI enabled, describe one action and review the proposed command. Only a recognized command can be confirmed, and the server checks it as usual.
+
+## Commands for residents and activities
+
+- Stand beside a resident and use their full name, as in `/talk Pip`, `/gift Pip` or `/challenge The Regent`. A gift costs one supply. You can challenge only a hostile resident. If two visible people share a name, select the person in the world or party controls.
+- Begin `/craft` or `/research` at camp. Use `/disguise` when the world allows it and you have a spare supply. Change to a learned language with `/language Runic`. Use `/tune 3` for radio channel three or `/tune 0` to turn it off.
+- Use `/follow Ash Green` beside your current party leader. Choose `/formation left`, `/formation right`, `/formation rear` or `/formation trail`. When stealth is enabled, try `/sneak`, `/reveal` or `/search`.
+- On your turn, use the name of an available ability, such as `/ability Sunlit blade`. At a beacon, `/choose 2` selects the second available outcome. You can also enter its full label. A successful choice affects the whole world.
+
+When asking the storyteller, include the exact name or number you intend. Review the command before choosing `Use suggestion`. Suggestions cannot send messages, grant control or change PvP consent.
+
+The journal keeps an unsent line when another action is still in progress or the server rejects the request. Check the audience before sending again. A change to the intended target invalidates a pending storyteller suggestion.
