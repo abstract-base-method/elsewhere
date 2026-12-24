@@ -362,3 +362,18 @@ fn restoring_a_snapshot_preserves_current_blocks_and_conversation_privacy() {
             .contains("Hidden during block")
     );
 }
+
+#[test]
+fn rule_levels_follow_the_authored_progression_cap() {
+    let (_, mut bp) = setup();
+    bp.roster.level_cap = 24;
+    bp.rules.push(
+        serde_json::from_value(serde_json::json!({
+            "when":"Rest", "effect":"Heal", "min_level":24, "amount":5, "chance":100
+        }))
+        .unwrap(),
+    );
+    bp.validate().unwrap();
+    bp.roster.level_cap = 23;
+    assert!(bp.validate().is_err());
+}

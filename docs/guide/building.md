@@ -12,7 +12,7 @@ Use a seed to repeat a layout. Painted cells stay locked across region changes, 
 
 Open `Chapters`. Write the contact's clue, name the faction and give the beacon two choices. One might spend supplies to shelter a caravan. Another might secure the road and lower standing with the refugees.
 
-Add rules in the order you want them to run. Choose a trigger, a minimum level, a chance and a supported effect. Set a delay of up to seven world days or leave it at zero. Only one timer for the same character and rule can be pending. The condition is checked when the timer fires. A cure takes priority over infection damage due at the same time.
+Add rules in the order you want them to run. Choose a trigger, a minimum level up to the character level cap, a chance and a supported effect. Set a delay of up to seven world days or leave it at zero. Only one timer for the same character and rule can be pending. The condition is checked when the timer fires. A cure takes priority over infection damage due at the same time.
 
 A broadcast can reach a character, their current party, the region where the event began, allies with positive standing in the local faction, or the whole world. Choose the narrowest audience that should hear the news.
 
@@ -98,6 +98,8 @@ The first loss changes the quest for every party, including later arrivals. Comp
 ## Build an encounter
 
 Paint a guard or a gate on the map. In `Encounters`, add an enemy and select its region. Keep `Region default` to cover all encounters there, or select a particular guard or gate. A tile assignment takes priority. Unassigned regions use the world enemy with twelve health and three damage.
+
+Defeating a gate sentry counts as opening the gate. The player who strikes the final blow triggers `Open` once, then all participants receive `Defeat` credit. A quest that requires both can finish there.
 
 Name the counterattack and set damage. A strike wounds the attacker. Poison also infects them. Plunder steals a supply. The last successful hit ends the encounter before the enemy can respond. Every remaining participant earns the selected rewards. Experience follows the world's progression setting and an item needs a free inventory slot.
 

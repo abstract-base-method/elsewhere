@@ -378,8 +378,16 @@ impl World {
                         let won = self.fights.remove(index);
                         if let Some(resident) = won.resident {
                             self.set_removed(bp, resident, true)?;
-                        } else if matches!(self.regions[region].tiles[won.at], Tile::Guard | Tile::Gate) {
-                            self.regions[region].tiles[won.at] = Tile::Floor
+                        } else {
+                            let tile = self.regions[region].tiles[won.at];
+                            if matches!(tile, Tile::Guard | Tile::Gate) {
+                                self.regions[region].tiles[won.at] = Tile::Floor;
+                            }
+                            // The final blow opens one gate before the party receives defeat credit.
+                            if tile == Tile::Gate {
+                                a.note("The gate gives way.");
+                                self.trigger(id, bp, Trigger::Open);
+                            }
                         }
                         for uid in won.queue {
                             let b = self.actors.get_mut(&uid).unwrap();

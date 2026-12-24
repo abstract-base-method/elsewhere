@@ -138,6 +138,61 @@ fn quests_are_personal_or_shared_and_reward_once() {
     w.act(1, talk(0), &bp, 6000).unwrap();
     assert_eq!(w.actors[&1].xp, 3);
 }
+
+#[test]
+fn a_failed_unlock_still_allows_the_gate_ending_after_defeating_its_sentry() {
+    let (mut w, mut bp) = setup(json!({"errands":[{
+        "title":"Relight the beacon","shared":false,"region":0,"first":"Open",
+        "final_step":"Finish","ending":"The harbor shines again.","reward":3
+    }]}));
+    let gate = START - WIDTH;
+    let beacon = gate - WIDTH;
+    w.regions[0].tiles[beacon] = Tile::Beacon;
+    bp.settings.dice.threshold = Some(100);
+    w.act(1, Action::Interact { at: gate }, &bp, 0).unwrap();
+    assert_eq!(w.regions[0].tiles[gate], Tile::Gate);
+    assert_eq!(w.view(1, &bp, 0).unwrap()["life"]["errands"][0]["stage"], 0);
+
+    for turn in 1..=6 {
+        w.act(1, Action::Strike, &bp, turn * 1000).unwrap();
+    }
+    w.act(1, Action::Move { to: gate }, &bp, 7000).unwrap();
+    w.act(1, Action::Interact { at: beacon }, &bp, 8000).unwrap();
+    assert!(w.completed);
+    assert!(
+        w.actors[&1]
+            .journal
+            .iter()
+            .any(|line| line.contains("The harbor shines again."))
+    );
+}
+
+#[test]
+fn breaching_the_gate_completes_the_shared_route_and_opens_the_cache_once() {
+    let (mut w, mut bp) = setup(json!({"errands":[{
+        "title":"Secure the route","shared":true,"region":0,"first":"Open",
+        "final_step":"Defeat","ending":"The way is clear.","reward":3
+    }]}));
+    bp.settings.dice.threshold = Some(100);
+    bp.rules.push(
+        serde_json::from_value(json!({
+            "when":"Open","chance":100,"min_level":1,"effect":"Supply","amount":1,"text":"Airlock cache"
+        }))
+        .unwrap(),
+    );
+    bp.validate().unwrap();
+    for id in [1, 2] {
+        w.act(id, Action::Interact { at: START - WIDTH }, &bp, 0).unwrap();
+    }
+    for turn in 0..6 {
+        w.act(1 + turn % 2, Action::Strike, &bp, (turn + 1) * 1000).unwrap();
+    }
+    assert_eq!(w.view(3, &bp, 6000).unwrap()["life"]["errands"][0]["stage"], 2);
+    assert_eq!(w.actors[&1].supplies, 3);
+    assert_eq!(w.actors[&2].supplies, 4);
+    assert_eq!(w.actors[&2].xp, bp.roster.victory_xp + 3);
+}
+
 #[test]
 fn malformed_calendar_resident_and_priority_inputs_are_rejected() {
     let (_, mut bp) = setup(json!({"season_days":1,"seasons":["Dry","Wet"],"forecast":["Fog","Clear"]}));
