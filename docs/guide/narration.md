@@ -4,7 +4,13 @@ You can explore every world with narration switched off. A narrator can suggest 
 
 ## Choose a connection
 
-Open `AI` in the top navigation. Select Off, the server's managed connection when available, or a personal connection. For a personal connection, choose an approved OpenResponses endpoint and supply your model and key. Changing modes removes stored credentials.
+Open your account menu and choose `AI connection`. The Storyteller page shows your saved mode and total tokens used. Select an available mode and choose `Save connection`.
+
+- `Disabled` keeps narration off.
+- `App managed` uses the server’s metered connection.
+- `My OpenResponses provider` uses your own model. Select an approved endpoint and enter the model name and API key. Ask a server administrator to approve an endpoint if none are listed.
+
+The server encrypts your key. Enter a key again to update personal settings. Saving another mode removes the stored credentials.
 
 ## Keep control of the story
 

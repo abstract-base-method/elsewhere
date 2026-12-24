@@ -4,7 +4,7 @@ Picking a lock can draw a sentry. While one group faces it, the rest of the worl
 
 ## Take a turn
 
-Approach the encounter and interact to join. On your turn, select `Strike`, `Defend` or `Flee`. Watch the turn timer. A late response can cost you the turn. Direct attacks on other travelers depend on the world rules.
+Select a guard, approach it, then choose `Engage guard`. The action row shows the enemy’s health, whose turn it is, and the time left. On your turn, select `Strike`, `Defend` or `Flee`. Watch the turn timer. A late response can cost you the turn. Direct attacks on other travelers depend on the world rules.
 
 The countdown reflects the last server deadline. At zero, the game checks whose turn it is. A slow connection can delay the update. The server decides whether your action arrived in time.
 
@@ -14,7 +14,7 @@ Use `Party` to find a downed traveler nearby. Choose `Revive` if you can spare t
 
 ## Make camp
 
-Use a supply to treat yourself with `/treat`. Rest at camp with `/rest`. Moving interrupts rest. Return to camp before leaving the game. Outside safety, closing the window can leave your character exposed.
+Choose `Use supply` by your health bar or type `/treat`. Stand on the camp and choose `Rest` or type `/rest`. Moving interrupts rest. Return to camp before leaving the game. Outside safety, closing the window can leave your character exposed.
 
 ## Set the risks
 

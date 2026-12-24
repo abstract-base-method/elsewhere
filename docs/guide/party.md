@@ -8,7 +8,7 @@ Open `Party` and select `Form party`. Have a nearby traveler select `Join` besid
 
 ## Send a message
 
-Use `Journal` to speak. Local speech, whispers and shouts have different ranges. Party messages reach the group. Pick an individual recipient for a direct message. Global chat depends on world settings.
+Your journal stays open during play. On a phone, tap the latest message below the tools to jump to the journal. Choose an audience above the message box and select the send arrow. Local speech, whispers and shouts have different ranges. Party messages reach the group. Pick an individual recipient for a direct message. Global chat depends on world settings.
 
 Your journal keeps the latest sixty entries. It also contains discoveries, rule effects and notices. Other characters keep their own accounts of what happened.
 
@@ -18,9 +18,11 @@ Open `Dice`, choose a count and number of faces and select whether to share with
 
 ## Report a problem
 
-Open the report form in the journal. Choose a visible character or the whole world. Describe the incident for server moderators. The form sends only your description and the account and world references. Other players do not see it.
+Select the flag above the journal message box to open a report. Choose a visible character or the whole world. Describe the incident for server moderators. The form sends only your description and the account and world references. Other players do not see it.
 
 ## Choose an audience
+
+If you change regions, parties or radio frequencies, check the audience before sending. When the previous audience is unavailable, the journal keeps your draft and asks you to choose again. A direct message never falls back to local chat.
 
 In `World`, select a learned language or tune the radio. Your class determines your first language. Local speech, radio and letters require a shared language. Radio can reach anyone listening on the same frequency anywhere in the world. Set frequency zero to switch off.
 
@@ -32,7 +34,7 @@ If enabled, gather your entire party at the same camp. Each player needs an acti
 
 ## Act from the journal
 
-Start a line with a slash to request a single action. Open `Journal commands` for examples. A failed command stays out of chat.
+Start a line with a slash to request a single action. Select the slash icon above the message box and expand `Journal commands` for examples. A failed command stays out of chat.
 
 - Move one tile with `/north`, `/east`, `/south` or `/west`.
 - Inspect a visible tile with `/inspect 3,7`. Count columns from the left and rows from the top, starting at one. Use `/interact east`, `/interact here` or `/interact cache` for a nearby target.

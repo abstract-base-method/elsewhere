@@ -4,9 +4,13 @@ Torchlight reveals a little more with each step. A dim tile is a memory. Another
 
 ## Walk and inspect
 
-Use the arrow keys, `WASD` or the direction buttons. Tap a destination to walk a known path. Use `Stop` or `Escape` to cancel the route. A grove slows you down and a newly visible guard can interrupt your walk.
+Your portrait has a gold ring. Hover over open ground to preview a route. Tap once to walk that route. Use `WASD` for one step at a time. On a phone, tap the gamepad to show the direction buttons. Use `Stop` or `Escape` to cancel the route. A grove slows you down and a newly visible guard can interrupt your walk.
 
-Select a visible tile and use `Inspect` to check its distance. Move alongside a gate, cache, guide, ruin or guard to interact.
+Select a gate, cache, guide, ruin or guard. The diamonds show a path to a neighboring square. Choose `Approach` to walk there. Then decide whether to act. A lock can draw a sentry. Use `Inspect` to check a visible tile’s distance.
+
+Drag to move the map. The plus and minus controls change the zoom. Use the corner brackets for a wider view and the crosshair to find your character.
+
+With a keyboard, press `Tab` to focus the map. Use arrows to look around, `Home` or `End` to reach a row’s edges, and `Enter` or `Space` to select. When focus leaves the map, arrows move your traveler. Use the question mark for a reminder.
 
 ## Resolve a chapter
 
@@ -20,7 +24,7 @@ Stand on a camp or exit. Select `Travel` and choose a numbered pin or a region n
 
 ## Meet the locals
 
-A speech bubble marks a resident. Move next to it and choose `Meet resident`. The `World` tab lists local stories, nearby people and your relationship with each. Talk to hear a greeting and any fresh rumors. Give a supply once per resident per world day. Feeding someone hungry earns extra trust.
+A speech bubble marks a resident. Select the resident and move next to them. Choose `Talk to` beside their name. The `World` tool lists local stories, nearby people and your relationship with each. Talk to hear a greeting and any fresh rumors. Give a supply once per resident per world day. Feeding someone hungry earns extra trust.
 
 Witnesses can report a victory, an opened gate, a chapter decision or an attack on another traveler. Reports travel within factions. A disguise hides your identity from witnesses for one world hour. A chapter's explicit faction consequences still apply.
 
