@@ -1,36 +1,22 @@
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { figures, position as spritePosition } from './builtins';
-import {
-    Trees,
-    Flame,
-    DoorClosed,
-    Skull,
-    PackageOpen,
-    MessageCircle,
-    Sun,
-    Landmark,
-    Signpost,
-    UserRound,
-} from 'lucide-react';
 import { type Tile, width } from './world';
-const icons = {
-    Grove: Trees,
-    Camp: Flame,
-    Gate: DoorClosed,
-    Guard: Skull,
-    Cache: PackageOpen,
-    Guide: MessageCircle,
-    Beacon: Sun,
-    Ruin: Landmark,
-    Exit: Signpost,
-    Floor: null,
-    Wall: null,
-    Water: null,
-};
+import { atlasPosition, Portrait } from './Portrait';
+import { cursorStep, canInteract } from './navigation';
 import type { Art } from './Art';
-function sprite(index: number) {
-    return <i className="figure" style={{ backgroundPosition: spritePosition(index) }} />;
+
+function miniature(theme: number, slot: string) {
+    const index = figures.indexOf(slot);
+    if (index < 0) return null;
+    const alternate = theme !== 0 && index < 8;
+    return alternate ? (
+        <i className="figure prop" style={{ backgroundPosition: atlasPosition(index + (theme >= 3 ? 8 : 0)) }} />
+    ) : (
+        <i className="figure" style={{ backgroundPosition: spritePosition(index) }} />
+    );
 }
-interface GridProps {
+
+export interface GridProps {
     art?: Art[];
     theme: number;
     cells: (Tile | null)[];
@@ -39,13 +25,27 @@ interface GridProps {
     weather?: string;
     night?: boolean;
     at?: number;
+    startAt?: number;
     others?: number[];
     residents?: { at: number; id: number; name: string }[];
     marked?: number[];
     select: (i: number) => void;
     hover?: (i: number) => void;
+    look?: (i: number) => void;
+    selection?: number;
+    portrait?: number;
 }
 const position = (i: number) => ({ left: (i % width) * 6.25 + '%', top: (Math.floor(i / width) * 100) / 12 + '%' });
+function ground(i: number, theme: number) {
+    const east = theme === 1 || theme === 2 || theme === 4;
+    return (
+        (((i % width) + (east ? width : 0)) * 100) / 31 +
+        '% ' +
+        ((Math.floor(i / width) + (theme >= 3 ? 12 : 0)) * 100) / 23 +
+        '%'
+    );
+}
+
 export function Grid({
     heights = [],
     weather,
@@ -60,73 +60,107 @@ export function Grid({
     marked = [],
     select,
     hover,
+    look,
+    selection,
+    portrait,
+    startAt,
 }: GridProps) {
-    const custom = (slot: string) => {
-        const item = art.find((v) => v.slot === slot);
-        return item ? <img className="figure" alt="" src={'data:image/png;base64,' + item.pixels} /> : null;
-    };
+    const root = useRef<HTMLDivElement>(null);
+    const [cursor, point] = useState(startAt ?? at ?? 0);
+    const sprites = new Map(art.map((item) => [item.slot, item.pixels]));
+    function custom(slot: string) {
+        const src = sprites.get(slot);
+        return src ? <img className="figure" alt="" draggable={false} src={'data:image/png;base64,' + src} /> : null;
+    }
+    function arrow(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+        const next = cursorStep(i, e.key);
+        if (next === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        root.current?.querySelectorAll<HTMLButtonElement>('.square')[next]?.focus({ preventScroll: at !== undefined });
+    }
+    const groups = new Map<number, number>();
+    for (const i of others) groups.set(i, (groups.get(i) ?? 0) + 1);
     return (
         <div
+            ref={root}
             className={'board biome' + theme}
             data-weather={weather}
             data-night={night}
+            role="group"
+            aria-label="Region map · Arrow keys to browse, Enter to select"
             onMouseLeave={() => hover?.(-1)}
         >
             {cells.map((tile, i) => {
-                const Icon = tile && icons[tile];
+                const person = residents.find((r) => r.at === i);
+                const label = [
+                    tile ?? 'Unknown',
+                    (i % width) + 1 + ', ' + (Math.floor(i / width) + 1),
+                    tile && sight && !sight[i] ? 'Remembered' : '',
+                    heights[i] ? 'Height ' + heights[i] : '',
+                    at === i ? 'You' : '',
+                    person?.name,
+                    groups.has(i) ? 'Travelers ' + groups.get(i) : '',
+                ]
+                    .filter(Boolean)
+                    .join(' · ');
+                const notable = canInteract(tile) || tile === 'Camp' || tile === 'Exit';
                 return (
                     <button
-                        type="button"
                         key={i}
+                        type="button"
+                        tabIndex={cursor === i ? 0 : -1}
                         data-height={heights[i] || undefined}
                         style={
-                            heights[i]
+                            tile
                                 ? {
-                                      boxShadow: 'inset 0 -' + heights[i] * 2 + 'px 0 #0006',
-                                      backgroundImage: 'linear-gradient(#f5dba1' + heights[i] * 10 + ', transparent)',
+                                      backgroundPosition: ground(i, theme),
+                                      borderBottomWidth: heights[i] ? heights[i] * 2 : undefined,
                                   }
                                 : undefined
                         }
-                        aria-label={(tile ?? 'Unknown') + ' ' + i}
-                        title={
-                            (tile ?? 'Unseen') +
-                            ' · ' +
-                            ((i % 16) + 1) +
-                            ', ' +
-                            (Math.floor(i / 16) + 1) +
-                            ' · Height ' +
-                            (heights[i] ?? 0)
-                        }
+                        aria-label={label}
+                        title={label}
                         className={[
                             'square',
                             tile ?? 'dark',
-                            sight && !sight[i] ? 'memory' : '',
+                            tile && sight && !sight[i] ? 'memory' : '',
                             marked.includes(i) ? 'marked' : '',
+                            selection === i ? 'target' : '',
                         ].join(' ')}
+                        onFocus={(e) => {
+                            point(i);
+                            if (e.currentTarget.matches(':focus-visible')) {
+                                look?.(i);
+                                hover?.(i);
+                            }
+                        }}
+                        onBlur={() => hover?.(-1)}
+                        onKeyDown={(e) => arrow(e, i)}
                         onMouseEnter={() => hover?.(i)}
                         onClick={() => select(i)}
                     >
-                        {tile &&
-                            (custom(tile) ??
-                                (theme === 0 && figures.includes(tile)
-                                    ? sprite(figures.indexOf(tile))
-                                    : Icon && <Icon />))}
+                        {tile && (custom(tile) ?? miniature(theme, tile))}
+                        {at !== undefined && at !== i && sight?.[i] && (person || notable) && (
+                            <span className="tileName">{person?.name ?? tile}</span>
+                        )}
                     </button>
                 );
             })}
             {residents.map((r) => (
-                <span key={'npc' + r.id} className="token friend" style={position(r.at)} aria-label={r.name}>
-                    <MessageCircle />
+                <span key={'npc' + r.id} className="token resident" style={position(r.at)}>
+                    {custom('Guide') ?? miniature(theme, 'Guide')}
                 </span>
             ))}
-            {[...new Set(others)].map((i, n) => (
-                <span key={n} className="token friend" style={position(i)}>
-                    {custom('Friend') ?? (theme === 0 ? sprite(11) : <UserRound />)}
+            {[...groups].map(([i, n]) => (
+                <span key={i} className={'token friend' + (i === at ? ' shared' : '')} style={position(i)}>
+                    {i !== at && (custom('Friend') ?? miniature(theme, 'Friend'))}
+                    {(n > 1 || i === at) && <b>+{n}</b>}
                 </span>
             ))}
             {at !== undefined && (
-                <span className="token" style={position(at)}>
-                    {custom('Hero') ?? (theme === 0 ? sprite(10) : <UserRound />)}
+                <span className="token self" style={position(at)}>
+                    {custom('Hero') ?? (portrait !== undefined ? <Portrait id={portrait} /> : miniature(theme, 'Hero'))}
                 </span>
             )}
         </div>
