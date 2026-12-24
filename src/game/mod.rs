@@ -5,6 +5,8 @@ pub use build::*;
 pub use roster::*;
 mod audience;
 mod chapters;
+mod dice;
+pub use dice::{DiceGroup, DiceRules};
 mod discovery;
 pub use discovery::Generation;
 mod living;

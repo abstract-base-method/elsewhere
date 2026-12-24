@@ -41,10 +41,39 @@ export type Rule = {
     amount: number;
     text: string;
 };
-export const checks = ['D20', 'Advantage', 'Disadvantage', 'Pool', 'Percentile', 'Exploding', 'Opposed'] as const;
+export const checks = [
+    'D20',
+    'Advantage',
+    'Disadvantage',
+    'Pool',
+    'Percentile',
+    'Exploding',
+    'Opposed',
+    'Combined',
+] as const;
+export type DiceRules = {
+    groups: { count: number; faces: number }[];
+    modifier: number;
+    threshold: number | null;
+    critical_success: number | null;
+    critical_failure: number | null;
+    hide_numbers: boolean;
+};
+export const defaultDice: DiceRules = {
+    groups: [
+        { count: 2, faces: 6 },
+        { count: 1, faces: 8 },
+    ],
+    modifier: 0,
+    threshold: null,
+    critical_success: null,
+    critical_failure: null,
+    hide_numbers: false,
+};
 export interface Settings {
     tactics?: import('./Tactics').Tactics;
     living?: Living;
+    dice: DiceRules;
     check: (typeof checks)[number];
     difficulty: number;
     sight: number;
@@ -93,6 +122,7 @@ export const themes = ['Fantasy', 'Sci-fi', 'Cyberpunk', 'Horror', 'Post-apocaly
 export const titles = ['The Sunken Reach', 'Orbital Drift', 'Neon Veil', 'Hollow House', 'The Last Crossing'];
 const settings: Settings = {
     check: 'D20',
+    dice: defaultDice,
     difficulty: 10,
     sight: 6,
     hearing: 5,

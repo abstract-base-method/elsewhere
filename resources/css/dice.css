@@ -1,0 +1,51 @@
+.diceFields {
+    grid-column: 1 / -1;
+}
+.diceRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 0.65rem;
+}
+.diceRow input {
+    width: 100%;
+}
+.diceResult {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    color: var(--gold);
+    padding: 1rem;
+    overflow-wrap: anywhere;
+}
+.diceResult svg {
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .diceResult svg.rolling {
+        animation: diceRoll 0.48s ease-in-out infinite;
+    }
+    .diceResult svg:not(.rolling) {
+        animation: diceLand 0.45s ease-out both;
+    }
+}
+@keyframes diceRoll {
+    50% {
+        transform: translateY(-0.4rem) rotate(170deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+@keyframes diceLand {
+    0% {
+        transform: translateY(-0.5rem) rotate(-60deg);
+    }
+    60% {
+        transform: translateY(0.12rem) rotate(12deg);
+    }
+}
