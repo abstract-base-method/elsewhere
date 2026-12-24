@@ -29,3 +29,7 @@ Witnesses can report a victory, an opened gate, a chapter decision or an attack 
 Open `World` to craft two supplies or research a language. Once you know every local language, research grants three experience points if progression is enabled. Select training under `Sheet` and journeys under `Travel`. Monitor minutes remaining or cancel under `World`.
 
 Craft, research, travel and rest cost supplies up front. Training charges on completion. Movement can interrupt work. Entering combat always interrupts it. Cancellation does not refund supplies.
+
+## Challenge a resident
+
+A nearby resident marked for combat has a `Challenge` action in `World`. It opens a local turn queue. Other travelers can join from an adjacent tile. Defeating a resident removes them for every party, and witnesses can spread word of the fight. Check local stories for failed objectives or new ways to finish them.

@@ -187,3 +187,100 @@ fn npc_trust_and_news_respect_walls_and_private_memories() {
     );
     assert!(w.act(2, talk(0), &bp, 2600).is_err());
 }
+
+#[test]
+fn calendar_catches_up_once_respects_regions_and_survives_load() {
+    let event = |region: Option<usize>, repeat: &str, message: &str| json!({"region":region,"hour":9,"day":1,"repeat":repeat,"benefit":"Supply","amount":1,"message":message});
+    let (mut w, mut bp) =
+        setup(json!({"calendar":[event(Some(0),"Daily","Local market"),event(None,"Once","Opening")]}));
+    bp.settings.persistence = Persistence::Continuous;
+    w.act(2, Action::Travel { region: 1 }, &bp, 100).unwrap();
+    w.tick(&bp, 59_999);
+    assert_eq!(w.actors[&1].supplies, 3);
+    w.tick(&bp, 60_000);
+    assert_eq!(w.actors[&1].supplies, 5);
+    assert_eq!(w.actors[&2].supplies, 4);
+    assert!(!w.view(2, &bp, 60_000).unwrap().to_string().contains("Local market"));
+    let mut copy: World = serde_json::from_value(serde_json::to_value(w).unwrap()).unwrap();
+    copy.tick(&bp, 60_000);
+    assert_eq!(copy.actors[&1].supplies, 5);
+    copy.tick(&bp, 60_000 * 24 * 80);
+    assert_eq!(copy.actors[&1].supplies, 6);
+    assert_eq!(copy.actors[&2].supplies, 4);
+    assert!(!copy.public_scene(&bp).to_string().contains("Local market"));
+}
+
+#[test]
+fn seasonal_and_yearly_events_use_the_authored_calendar() {
+    let event =
+        |repeat: &str| json!({"hour":8,"day":1,"repeat":repeat,"benefit":"Supply","amount":1,"message":"Supply drop"});
+    let (mut w, mut bp) = setup(
+        json!({"season_days":2,"seasons":["Ash","Rain"],"calendar":[event("Seasonal"), event("Yearly"),event("Weekly")]}),
+    );
+    bp.settings.persistence = Persistence::Continuous;
+    for (day, expected) in [(0, 6), (1, 6), (2, 7), (4, 9), (6, 10), (7, 11)] {
+        w.tick(&bp, day * 24 * 60_000);
+        assert_eq!(w.actors[&1].supplies, expected);
+    }
+    bp.settings.living.calendar[0].hour = 24;
+    assert!(bp.validate().is_err());
+    bp.settings.living.calendar[0].hour = 1;
+    bp.settings.living.calendar[0].region = Some(3);
+    assert!(bp.validate().is_err());
+    bp.settings.living.calendar = vec![bp.settings.living.calendar[1].clone(); 17];
+    assert!(bp.validate().is_err());
+}
+
+fn succession() -> (World, Blueprint) {
+    let mut ruler = resident("Regent", 0);
+    ruler["hostile"] = json!(true);
+    let quest = |shared, alternative| json!({"title":"Succession","shared":shared,"region":0,"first":"Speak","final_step":"Discover","ending":"Coronation","reward":3,"loss":{"resident":0,"outcome":"The crown is lost.","alternative":alternative}});
+    setup(
+        json!({"residents":[ruler,resident("Clerk",0),resident("Outsider",1)],"errands":[quest(false,None),quest(true,Some("Speak"))]}),
+    )
+}
+
+#[test]
+fn losing_a_resident_changes_all_unfinished_stories_without_revealing_remote_locations() {
+    let (mut w, bp) = succession();
+    w.act(2, talk(0), &bp, 0).unwrap();
+    w.act(1, Action::Challenge { resident: 0 }, &bp, 200).unwrap();
+    assert_eq!(w.view(1, &bp, 200).unwrap()["combat"]["enemy"], "Regent");
+    assert!(w.set_removed(&bp, 0, true).is_err());
+    w.act(1, Action::Strike, &bp, 500).unwrap();
+    w.act(1, Action::Strike, &bp, 900).unwrap();
+    assert_eq!(w.removed_residents(), vec![0]);
+    assert!(w.act(3, talk(0), &bp, 2000).is_err());
+    assert!(w.act(3, Action::Challenge { resident: 0 }, &bp, 2500).is_err());
+    let state = w.view(2, &bp, 2600).unwrap();
+    assert_eq!(state["life"]["errands"][0]["stage"], 3);
+    assert_eq!(state["life"]["errands"][1]["step"], "Speak");
+    assert!(!state.to_string().contains("Outsider"));
+    let mut copy: World = serde_json::from_value(serde_json::to_value(w).unwrap()).unwrap();
+    copy.set_removed(&bp, 0, false).unwrap();
+    copy.act(2, talk(1), &bp, 3500).unwrap();
+    assert_eq!(copy.actors[&2].xp, 3);
+    let state = copy.view(3, &bp, 3600).unwrap();
+    assert_eq!(state["life"]["errands"][0]["stage"], 3);
+    assert_eq!(state["life"]["errands"][1]["stage"], 2);
+}
+
+#[test]
+fn only_adjacent_hostile_residents_can_be_challenged() {
+    let (mut w, mut bp) = succession();
+    assert!(w.act(1, Action::Challenge { resident: 1 }, &bp, 0).is_err());
+    w.actors.get_mut(&1).unwrap().at = START - 1;
+    assert!(w.act(1, Action::Challenge { resident: 0 }, &bp, 250).is_err());
+    bp.settings.living.residents[2].hostile = true;
+    assert!(w.act(1, Action::Challenge { resident: 2 }, &bp, 500).is_err());
+    w.set_removed(&bp, 0, true).unwrap();
+    assert!(
+        w.view(1, &bp, 500).unwrap()["life"]["residents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["name"] != "Regent")
+    );
+    bp.settings.living.errands[0].loss.as_mut().unwrap().resident = usize::MAX;
+    assert!(bp.validate().is_err());
+}

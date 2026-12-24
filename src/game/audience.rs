@@ -15,7 +15,7 @@ pub struct Audience {
     people: BTreeMap<Id, (Presence, u64)>,
     tiles: Vec<Vec<Tile>>,
     turns: Vec<VecDeque<Id>>,
-    residents: Vec<(usize, usize)>,
+    residents: Vec<Option<(usize, usize)>>,
     complete: bool,
 }
 impl World {
@@ -57,8 +57,8 @@ impl Audience {
         let mut points = BTreeSet::new();
         for (before, after) in self.residents.into_iter().zip(w.resident_points(bp)) {
             if before != after {
-                points.insert(before);
-                points.insert(after);
+                points.extend(before);
+                points.extend(after);
             }
         }
         for (&id, a) in &w.actors {

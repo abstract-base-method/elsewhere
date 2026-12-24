@@ -12,7 +12,9 @@ pub use discovery::Generation;
 mod living;
 mod map;
 pub use chapters::*;
-pub use living::{Activity, Directive, Errand, Living, Order, Resident, Routine, Task};
+pub use living::{
+    Activity, Benefit, CalendarEvent, Directive, Errand, Living, Loss, Order, Repeat, Resident, Routine, Task,
+};
 mod rules;
 mod tactics;
 mod timeline;
@@ -93,6 +95,8 @@ impl Actor {
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Fight {
+    #[serde(default)]
+    resident: Option<usize>,
     region: usize,
     at: usize,
     enemy_hp: u16,
@@ -263,7 +267,7 @@ impl World {
             let f = &self.fights[n];
             json!({
                 "at": f.at, "hp": f.enemy_hp, "turn": f.queue.front() == Some(&id),
-                "remaining": f.deadline.saturating_sub(now), "enemy": bp.enemy
+                "remaining": f.deadline.saturating_sub(now), "enemy": f.resident.map_or(&bp.enemy,|i|&bp.settings.living.residents[i].name)
             })
         });
         let routes: Vec<_> = self.regions.iter().map(|r| &r.name).collect();

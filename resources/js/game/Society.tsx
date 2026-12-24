@@ -3,7 +3,7 @@ import type { Skill } from './Chapters';
 import { Prompt } from './Story';
 
 type Task = 'Craft' | 'Research' | { Train: Skill } | { Travel: number };
-type Contact = Pick<Resident, 'name' | 'faction' | 'dialogue'> & {
+type Contact = Pick<Resident, 'name' | 'faction' | 'dialogue' | 'hostile'> & {
     id: number;
     at: number;
     close: boolean;
@@ -31,7 +31,7 @@ export type Life = Pick<
 > & {
     addresses: { id: number; name: string }[];
     residents: Contact[];
-    errands: (Pick<Errand, 'title' | 'shared'> & { stage: number; step: string })[];
+    errands: (Pick<Errand, 'title' | 'shared'> & { stage: number; step: string | null; loss?: string })[];
     work: { task: Task; minutes: number }[];
     consent: boolean;
     skip: boolean;
@@ -58,11 +58,13 @@ function taskName(task: Task) {
 export function Society({
     life: l,
     send,
+    challenge,
     game,
     camp,
 }: {
     life: Life;
     send: (order: Order) => void;
+    challenge: (resident: number) => void;
     game: number;
     camp: boolean;
 }) {
@@ -85,6 +87,11 @@ export function Society({
                         <>
                             <div className="bar">
                                 <button onClick={() => send({ kind: 'Talk', resident: r.id })}>Talk</button>
+                                {r.hostile && (
+                                    <button className="outline" onClick={() => challenge(r.id)}>
+                                        Challenge
+                                    </button>
+                                )}
                                 <button onClick={() => send({ kind: 'Gift', resident: r.id })}>Give 1 supply</button>
                             </div>
                             {r.dialogue && !!r.visits && (
@@ -110,9 +117,14 @@ export function Society({
             {l.errands.map((e, i) => (
                 <div key={i}>
                     <strong>{e.title}</strong>
+                    {e.loss && <p>{e.loss}</p>}
                     <p>
                         {e.shared ? 'World' : 'Personal'} ·{' '}
-                        {e.stage === 2 ? 'Complete' : e.step + ' · Step ' + (e.stage + 1) + ' of 2'}
+                        {e.stage === 3
+                            ? 'Failed'
+                            : e.stage === 2
+                              ? 'Complete'
+                              : e.step + ' · Step ' + (e.stage + 1) + ' of 2'}
                     </p>
                 </div>
             ))}

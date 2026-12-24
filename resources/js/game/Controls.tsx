@@ -31,6 +31,7 @@ type Admin = {
 type Management = {
     residents: Pick<Resident, 'name' | 'region' | 'faction'>[] | null;
     assignments: Record<number, number>;
+    removed: number[] | null;
     title: string;
     owner: boolean;
     ownerId: number;
@@ -266,6 +267,7 @@ export function Controls({ game, user }: { game: number; user: Viewer }) {
                         residents={g.residents}
                         regions={g.regions}
                         ai={user.permissions.ai}
+                        removed={g.removed ?? []}
                         send={send}
                     />
                 )}
@@ -423,6 +425,7 @@ export function Controls({ game, user }: { game: number; user: Viewer }) {
 function Directions({
     game,
     residents,
+    removed,
     regions,
     ai,
     send,
@@ -431,6 +434,7 @@ function Directions({
     residents: Pick<Resident, 'name' | 'region' | 'faction'>[];
     ai: boolean;
     regions: Blueprint['regions'];
+    removed: number[];
     send: (change: Record<string, unknown>) => Promise<void>;
 }) {
     const [resident, select] = useState(0),
@@ -478,7 +482,23 @@ function Directions({
                     maxLength={240}
                     placeholder="Optional greeting override"
                 />
-                <button className="outline">Send direction</button>
+                <button className="outline" disabled={removed.includes(resident)}>
+                    Send direction
+                </button>
+                <button
+                    type="button"
+                    onClick={() => {
+                        const removing = !removed.includes(resident);
+                        if (
+                            removing &&
+                            !confirm('Remove this resident? Their loss permanently changes unfinished quests.')
+                        )
+                            return;
+                        void send({ kind: 'Presence', resident, removed: removing });
+                    }}
+                >
+                    {removed.includes(resident) ? 'Restore resident' : 'Remove from play'}
+                </button>
             </form>
             {ai && (
                 <Prompt

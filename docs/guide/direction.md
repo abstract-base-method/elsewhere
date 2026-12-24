@@ -37,4 +37,8 @@ In a populated world, use `Direct a resident` to send someone home or to work. T
 
 Under `Direct a resident`, ask the owner's storyteller for a duty and a greeting. It receives your prompt, the resident's name, faction, routine, duty, hunger, time of day and weather. Copy a suggestion into the direction form, edit it and select `Send direction`. To coordinate a group, check the faction box before submitting. Every matching resident follows the direction using their own home and work tiles.
 
-Use `Narrate current events` to publish narration to everyone. This uses the owner's connection and includes the last world-wide rule broadcast, weather, time of day and campaign completion. Personal, party, regional and faction broadcasts stay outside that context. Keep hidden details out of your prompt.
+Use `Narrate current events` to publish narration to everyone. This uses the owner's connection and includes the latest global rule broadcast or calendar entry, weather, time of day and campaign completion. Personal, party, regional and faction broadcasts stay outside that context. Keep hidden details out of your prompt.
+
+## Change who is present
+
+Select a resident and choose `Remove from play` to record a loss. This immediately changes unfinished stories that require them. You can use `Restore resident` to return them to the map. To rewind the story as well, restore a snapshot taken before the loss. Wait until an ongoing encounter ends before removing or restoring a participant.

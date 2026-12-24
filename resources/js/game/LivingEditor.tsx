@@ -1,4 +1,16 @@
-import { errand, resident, society, type Living, type Resident, type Errand, type Activity } from './living';
+import {
+    calendarEvent,
+    benefits,
+    repeats,
+    type CalendarEvent,
+    errand,
+    resident,
+    society,
+    type Living,
+    type Resident,
+    type Errand,
+    type Activity,
+} from './living';
 import { triggers, type Blueprint } from './world';
 
 function field(
@@ -96,6 +108,68 @@ export function LivingEditor({ bp, change }: { bp: Blueprint; change: (value: Li
                 </div>
             </details>
             <details className="panel stack">
+                <summary>Scheduled events · {l.calendar.length}</summary>
+                <p>Days count from the start of the world. Events begin on the first matching hour, in world time.</p>
+                {l.calendar.map((entry, i) => {
+                    const edit = (patch: Partial<CalendarEvent>) =>
+                        update({ calendar: l.calendar.map((x, n) => (n === i ? { ...x, ...patch } : x)) });
+                    const row = controls(entry, edit);
+                    return (
+                        <div className="panel fields" key={i}>
+                            {row('day', 'First day', [1, 3650])}
+                            {row('hour', 'Hour', [0, 23])}
+                            <label>
+                                Frequency
+                                <select
+                                    value={entry.repeat}
+                                    onChange={(e) => edit({ repeat: e.target.value as CalendarEvent['repeat'] })}
+                                >
+                                    {repeats.map((r) => (
+                                        <option key={r}>{r}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label>
+                                Audience
+                                <select
+                                    value={entry.region ?? ''}
+                                    onChange={(e) => edit({ region: e.target.value === '' ? null : +e.target.value })}
+                                >
+                                    <option value="">Everyone</option>
+                                    {bp.regions.map((r, n) => (
+                                        <option key={n} value={n}>
+                                            {r.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            {row('message', 'Journal entry')}
+                            <label>
+                                Effect
+                                <select
+                                    value={entry.benefit}
+                                    onChange={(e) => edit({ benefit: e.target.value as CalendarEvent['benefit'] })}
+                                >
+                                    {benefits.map((b) => (
+                                        <option key={b}>{b}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            {['Supply', 'Heal'].includes(entry.benefit) && row('amount', 'Amount', [1, 20])}
+                            <button onClick={() => update({ calendar: l.calendar.filter((_, n) => n !== i) })}>
+                                Remove event
+                            </button>
+                        </div>
+                    );
+                })}
+                <button
+                    disabled={l.calendar.length >= 16}
+                    onClick={() => update({ calendar: [...l.calendar, calendarEvent()] })}
+                >
+                    Add event
+                </button>
+            </details>
+            <details className="panel stack">
                 <summary>Residents and reputation · {l.residents.length}</summary>
                 <div className="fields">
                     {control('disguise', 'Allow disguises')}
@@ -112,7 +186,7 @@ export function LivingEditor({ bp, change }: { bp: Blueprint; change: (value: Li
                 {l.residents.map((r, i) => {
                     const edit = (patch: Partial<Resident>) =>
                         update({ residents: l.residents.map((x, n) => (n === i ? { ...x, ...patch } : x)) });
-                    const row = controls({ ...r, dialogue: r.dialogue ?? false }, edit);
+                    const row = controls({ ...r, dialogue: r.dialogue ?? false, hostile: r.hostile ?? false }, edit);
                     return (
                         <div className="panel fields" key={i}>
                             {row('name', 'Name')}
@@ -135,7 +209,23 @@ export function LivingEditor({ bp, change }: { bp: Blueprint; change: (value: Li
                             {row('sight', 'Witness range', [0, 24])}
                             {row('important', 'Keep fully active')}
                             {row('dialogue', 'Allow personal AI dialogue')}
-                            <button onClick={() => update({ residents: l.residents.filter((_, n) => n !== i) })}>
+                            {row('hostile', 'Allow combat')}
+                            {l.errands.some((e) => e.loss?.resident === i) && (
+                                <p>Remove quest dependencies before deleting this resident.</p>
+                            )}
+                            <button
+                                disabled={l.errands.some((e) => e.loss?.resident === i)}
+                                onClick={() =>
+                                    update({
+                                        residents: l.residents.filter((_, n) => n !== i),
+                                        errands: l.errands.map((e) =>
+                                            e.loss && e.loss.resident > i
+                                                ? { ...e, loss: { ...e.loss, resident: e.loss.resident - 1 } }
+                                                : e,
+                                        ),
+                                    })
+                                }
+                            >
                                 Remove resident
                             </button>
                         </div>
@@ -154,6 +244,7 @@ export function LivingEditor({ bp, change }: { bp: Blueprint; change: (value: Li
                     const edit = (patch: Partial<Errand>) =>
                         update({ errands: l.errands.map((x, n) => (n === i ? { ...x, ...patch } : x)) });
                     const row = controls(r, edit);
+                    const loss = r.loss;
                     return (
                         <div key={i} className="panel fields">
                             {row('title', 'Quest title')}
@@ -191,6 +282,64 @@ export function LivingEditor({ bp, change }: { bp: Blueprint; change: (value: Li
                                     </select>
                                 </label>
                             ))}
+                            <label>
+                                Requires living resident
+                                <select
+                                    value={loss?.resident ?? ''}
+                                    onChange={(e) =>
+                                        edit({
+                                            loss:
+                                                e.target.value === ''
+                                                    ? null
+                                                    : {
+                                                          resident: +e.target.value,
+                                                          alternative: null,
+                                                          outcome: 'The quest can no longer be completed.',
+                                                      },
+                                        })
+                                    }
+                                >
+                                    <option value="">No dependency</option>
+                                    {l.residents.map((person, n) => (
+                                        <option key={n} value={n}>
+                                            {person.name} · {bp.regions[person.region]?.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            {loss && (
+                                <>
+                                    <label>
+                                        After their loss
+                                        <select
+                                            value={loss.alternative ?? ''}
+                                            onChange={(e) =>
+                                                edit({
+                                                    loss: {
+                                                        ...loss,
+                                                        alternative: (e.target.value as Errand['first']) || null,
+                                                    },
+                                                })
+                                            }
+                                        >
+                                            <option value="">Fail the quest</option>
+                                            {triggers.map((t) => (
+                                                <option key={t} value={t}>
+                                                    Finish with {t}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <label>
+                                        Alternate outcome
+                                        <input
+                                            maxLength={300}
+                                            value={loss.outcome}
+                                            onChange={(e) => edit({ loss: { ...loss, outcome: e.target.value } })}
+                                        />
+                                    </label>
+                                </>
+                            )}
                             {row('ending', 'Ending')}
                             {row('reward', 'XP', [0, 255])}
                             <button onClick={() => update({ errands: l.errands.filter((_, n) => n !== i) })}>
