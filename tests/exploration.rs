@@ -137,8 +137,58 @@ fn a_branch_changes_once_for_every_party() {
     for id in 1..=2 {
         world.enter(id, "Fern", 0, &bp, 1).unwrap();
     }
+    world.regions.push(bp.regions[0].clone());
+    world.actors.get_mut(&2).unwrap().region = 1;
+    assert!(world.act(2, Action::Interact { at: START + 1 }, &bp, 1).is_err());
+    assert!(!world.completed);
+    world.actors.get_mut(&2).unwrap().region = 0;
     world.act(1, Action::Resolve { choice: 0 }, &bp, 5).unwrap();
     assert_eq!(world.actors[&1].journey.standing["Ash"], -2);
-    assert!(world.act(2, Action::Resolve { choice: 0 }, &bp, 6).is_err());
+    assert!(world.act(2, Action::Resolve { choice: 0 }, &bp, 800).is_err());
     assert!(world.completed);
+}
+
+fn timed(effect: Effect, condition: Condition) -> Rule {
+    Rule {
+        when: Trigger::Speak,
+        chance: 100,
+        min_level: 1,
+        text: "Dawn signal".into(),
+        effect,
+        amount: 7,
+        condition,
+        recipients: Recipients::Party,
+        delay_minutes: 2,
+    }
+}
+
+#[test]
+fn timed_news_survives_a_save_and_only_reaches_the_party_once() {
+    let (mut w, mut bp) = setup();
+    bp.rules.push(timed(Effect::Broadcast, Condition::Always));
+    w.regions[0].tiles[START + 1] = Tile::Guide;
+    for id in [1, 2] {
+        w.act(id, Action::Party { leader: Some(1) }, &bp, 1).unwrap();
+    }
+    w.act(1, Action::Interact { at: START + 1 }, &bp, 1000).unwrap();
+    let mut w: World = serde_json::from_value(serde_json::to_value(w).unwrap()).unwrap();
+    w.tick(&bp, 5900);
+    assert!(!w.actors[&2].journal.iter().any(|m| m == "Dawn signal"));
+    w.tick(&bp, 6000);
+    w.tick(&bp, 10000);
+    assert_eq!(w.actors[&2].journal.iter().filter(|m| *m == "Dawn signal").count(), 1);
+    assert!(!w.view(3, &bp, 10000).unwrap().to_string().contains("Dawn signal"));
+}
+
+#[test]
+fn simultaneous_cure_cancels_conditional_damage() {
+    let (mut w, mut bp) = setup();
+    w.actors.get_mut(&1).unwrap().infected = true;
+    bp.rules.push(timed(Effect::Harm, Condition::Infected));
+    bp.rules.push(timed(Effect::Cure, Condition::Always));
+    w.regions[0].tiles[START + 1] = Tile::Guide;
+    w.act(1, Action::Interact { at: START + 1 }, &bp, 1).unwrap();
+    w.tick(&bp, 6000);
+    assert!(!w.actors[&1].infected);
+    assert_eq!(w.actors[&1].hp, 20);
 }

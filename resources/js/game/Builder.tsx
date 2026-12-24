@@ -5,6 +5,8 @@ import { ArrowLeft, Download, Plus, Trash2 } from 'lucide-react';
 import { request } from '../connection';
 import {
     checks,
+    conditions,
+    recipients,
     effects,
     generate,
     preset,
@@ -298,7 +300,10 @@ export function Builder({ initial }: { initial?: Blueprint }) {
             )}
             {page === 'Rules' && (
                 <>
-                    <p>Rules run in order. Only broadcast effects write to every journal.</p>
+                    <p>
+                        Set a delay in world minutes or use zero for an immediate effect. Conditions are checked when
+                        the effect is due.
+                    </p>
                     {bp.rules.map((r, i) => (
                         <div className="panel stack" key={i}>
                             <div className="row wrap">
@@ -352,6 +357,44 @@ export function Builder({ initial }: { initial?: Blueprint }) {
                                         onChange={(e) => updateRule(i, { amount: Number(e.target.value) })}
                                     />
                                 </label>
+                                <label>
+                                    Delay in minutes
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={10080}
+                                        value={r.delay_minutes ?? 0}
+                                        onChange={(e) => updateRule(i, { delay_minutes: Number(e.target.value) })}
+                                    />
+                                </label>
+                                <label>
+                                    Condition
+                                    <select
+                                        value={r.condition ?? 'Always'}
+                                        onChange={(e) =>
+                                            updateRule(i, { condition: e.target.value as Rule['condition'] })
+                                        }
+                                    >
+                                        {conditions.map((t) => (
+                                            <option key={t}>{t}</option>
+                                        ))}
+                                    </select>
+                                </label>
+                                {r.effect === 'Broadcast' && (
+                                    <label>
+                                        Journal recipients
+                                        <select
+                                            value={r.recipients ?? 'World'}
+                                            onChange={(e) =>
+                                                updateRule(i, { recipients: e.target.value as Rule['recipients'] })
+                                            }
+                                        >
+                                            {recipients.map((t) => (
+                                                <option key={t}>{t}</option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                )}
                                 <button
                                     aria-label="Delete rule"
                                     onClick={() => change({ rules: bp.rules.filter((_, j) => i !== j) })}

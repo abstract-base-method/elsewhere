@@ -12,7 +12,9 @@ Use a seed to repeat a layout. Painted cells stay locked when you regenerate the
 
 Open `Chapters`. Write the contact's clue, name the faction and give the beacon two choices. One might spend supplies to shelter a caravan. Another might secure the road and lower standing with the refugees.
 
-Add rules in the order you want them to run. Choose a trigger, a minimum level, a chance and a supported effect. Use a broadcast only for news everyone should learn.
+Add rules in the order you want them to run. Choose a trigger, a minimum level, a chance and a supported effect. Set a delay of up to seven world days or leave it at zero. Only one timer for the same character and rule can be pending. The condition is checked when the timer fires. A cure takes priority over infection damage due at the same time.
+
+A broadcast can reach a character, their current party, the region where the event began, allies with positive standing in the local faction, or the whole world. Choose the narrowest audience that should hear the news.
 
 ## Publish carefully
 
