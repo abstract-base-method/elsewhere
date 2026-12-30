@@ -11,7 +11,7 @@ name = "app"
 
 [dependencies]
 base64 = "0.22"
-laravel-rust = { version = "0.5", features = ["ai", "database-postgres", "redis", "reverb", "sqs"] }
+laravel-rust = { version = "0.7", features = ["ai", "database-postgres", "redis", "reverb", "sqs"] }
 mimalloc = "0.1"
 png = "0.18"
 rand = "0.9"
